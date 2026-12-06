@@ -12,7 +12,6 @@ import '../collections/collections_page.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
-import '../modules/modules_page.dart';
 import '../settings/settings_page.dart';
 import '../settings/source_account_view.dart';
 import '../shell/app_shell.dart';
@@ -73,9 +72,6 @@ class MinePage extends StatelessWidget {
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
 
-  void _openModules(BuildContext context) =>
-      openPage<void>(context, (_) => ModulesPage(store: store));
-
   Widget _entries(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
@@ -96,12 +92,6 @@ class MinePage extends StatelessWidget {
         title: tr('我的合集'),
         onTap: () => _openCollections(context),
       ),
-      if (store.profile.admin)
-        _Entry(
-          icon: Icons.extension_outlined,
-          title: tr('站源与模块'),
-          onTap: () => _openModules(context),
-        ),
       _Entry(
         icon: Icons.settings_outlined,
         title: tr('设置'),

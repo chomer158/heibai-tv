@@ -849,6 +849,14 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   ],
                 ),
               ),
+              if (session.canSwitchRoute)
+                IconButton(
+                  onPressed: () => unawaited(session.switchRoute()),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  color: Colors.white,
+                  tooltip: tr('换线路'),
+                  style: IconButton.styleFrom(fixedSize: const Size.square(44)),
+                ),
               FollowIcon(
                 store: widget.store,
                 drama: session.detail.drama,

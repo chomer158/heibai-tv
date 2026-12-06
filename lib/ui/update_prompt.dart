@@ -9,7 +9,6 @@ import '../drama_social.dart';
 import '../local_store.dart';
 import '../update_downloader.dart';
 import 'app_scope.dart';
-import 'modules/module_update_prompt.dart';
 
 var _backgroundStarted = false;
 var _checked = false;
@@ -37,14 +36,10 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
 
 Future<void> runStartupChecks(
   BuildContext context,
-  LocalStore store, {
-  bool checkModules = true,
-}) async {
+  LocalStore store,
+) async {
   startBackgroundStartupTasks(context, store);
   await _checkAppUpdateAtStartup(context, store);
-  if (checkModules && context.mounted) {
-    await checkModuleUpdatesAtStartup(context, store);
-  }
 }
 
 Future<void> _checkAppUpdateAtStartup(

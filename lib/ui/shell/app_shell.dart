@@ -481,7 +481,6 @@ class AppShellState extends State<AppShell> {
     return SourceBar(
       source: source.name,
       televisionLeading: tabs,
-      onSwitchSource: (anchor) => pickSource(anchor, store),
       onOpenSearch: () => openSearch(context, store, source),
       onSearchSubmitted: (query) =>
           openSearch(context, store, source, query: query),

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
@@ -136,11 +135,12 @@ class ExplorePageState extends State<ExplorePage> {
       title: tr('全部分类'),
       options: [
         for (final tab in explore.tabs)
-          ChoiceOption(
-            tab.id,
-            _tabName(tab),
-            translate: contentTranslation.active.value ? _tabName(tab) : null,
-          ),
+          if (!tab.id.startsWith('q:'))
+            ChoiceOption(
+              tab.id,
+              _tabName(tab),
+              translate: contentTranslation.active.value ? _tabName(tab) : null,
+            ),
       ],
       selected: explore.tab.id,
       grid: ChoiceGrid.categories,
@@ -186,12 +186,12 @@ class ExplorePageState extends State<ExplorePage> {
                   child: SourceSite.values.isEmpty
                       ? StatusView(
                           title: tr('还没有可用的来源'),
-                          message: tr('稍等一下再打开看看，或者到「我的 › 设置」里换个来源。'),
+                          message: tr('稍等一下再打开看看。'),
                           icon: Icons.extension_off_rounded,
                         )
                       : StatusView(
                           title: tr('这个来源暂时连不上'),
-                          message: tr('换一个来源试试：点右上角的圆形按钮就能选。'),
+                          message: tr('点播放页顶部的「换线路」试试；还不行就过一会儿再来。'),
                           icon: Icons.public_off_rounded,
                         ),
                 ),
@@ -269,8 +269,6 @@ class ExplorePageState extends State<ExplorePage> {
                     onForgetSearch: (query) => widget.store
                         .forgetSearch(query)
                         .catchError((Object _) {}),
-                    onSwitchSource: (anchor) =>
-                        pickSource(anchor, widget.store),
                     onOpenSearch: () =>
                         openSearch(context, widget.store, source),
                     onSearchSubmitted: (query) =>

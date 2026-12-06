@@ -420,11 +420,6 @@ class _DetailPageState extends State<DetailPage> {
     (_) => DownloadPickerPage(store: widget.store, detail: _detail),
   );
 
-  void _manageOtherFollows(Drama drama) => showDialog<void>(
-    context: context,
-    builder: (_) => _OtherFollowsDialog(store: widget.store, drama: drama),
-  );
-
   void _locate(int index) {
     final group = index ~/ episodeGroupSize;
     _details!.selectGroup(group);
@@ -871,9 +866,7 @@ class _DetailPageState extends State<DetailPage> {
           context: context,
           builder: (_) => _DescriptionDialog(drama: details.drama),
         ),
-        onOtherFollows: widget.store.canManageOtherFollows
-            ? () => _manageOtherFollows(details.drama)
-            : null,
+        onOtherFollows: null,
       ),
     );
   }
@@ -1018,22 +1011,6 @@ class _DetailPageState extends State<DetailPage> {
                       drama: details.drama,
                       height: m.follow,
                     ),
-                    if (widget.store.canManageOtherFollows)
-                      FocusRing(
-                        radius: m.follow / 2,
-                        child: IconButton.filledTonal(
-                          tooltip: tr('为其他用户追剧'),
-                          onPressed: () => _manageOtherFollows(details.drama),
-                          style: IconButton.styleFrom(
-                            minimumSize: Size.square(m.follow),
-                            fixedSize: Size.square(m.follow),
-                          ),
-                          icon: Icon(
-                            Icons.group_add_outlined,
-                            size: m.follow * 0.48,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),

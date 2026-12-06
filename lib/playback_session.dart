@@ -1609,6 +1609,20 @@ class PlaybackSession extends ChangeNotifier {
     return retry();
   }
 
+  /// 当前线路不止一条时，手动换到备用线路。
+  bool get canSwitchRoute => (_plan?.routeCount ?? 0) > 1;
+
+  Future<void> switchRoute() {
+    final plan = _plan;
+    if (plan == null || plan.routeCount <= 1) return Future<void>.value();
+    return play(
+      _index,
+      position: currentPosition,
+      playWhenReady: true,
+      recovery: PlaybackRecoveryAction.alternative,
+    );
+  }
+
   Future<bool> next() async {
     if (!hasNext) return false;
     await play(_index + 1);

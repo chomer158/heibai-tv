@@ -16,7 +16,7 @@ ENVIRONMENT_DEFINES = [
 
 class AppBuild:
     slug = 'guoapp'
-    package_slug = '短剧库'
+    package_slug = 'duanju'
     display_name = '黑白短剧库'
 
     @property

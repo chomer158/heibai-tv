@@ -11,6 +11,20 @@ import 'source_catalog.dart';
 
 const recommendTab = CatalogCategory('app:recommend', '推荐');
 
+/// 短剧题材：第二行的小胶囊，点了走站源搜索接口。
+const dramaGenres = [
+  '穿越',
+  '重生',
+  '甜宠',
+  '战神',
+  '系统',
+  '复仇',
+  '都市',
+  '古装',
+  '逆袭',
+  '总裁',
+];
+
 CatalogCategory rankingTab(RankingBoard board) =>
     CatalogCategory('app:rank:${board.id}', board.name);
 
@@ -43,6 +57,7 @@ class ExploreFeed extends ChangeNotifier {
       all,
       for (final board in catalog.boards) rankingTab(board),
       ...genres,
+      for (final name in dramaGenres) CatalogCategory('q:$name', name),
     ];
   }
 
@@ -142,6 +157,11 @@ class ExploreFeed extends ChangeNotifier {
         ? DramaFeed(
             load: (page, force) =>
                 _saved(_ranking(catalog, board, ranks, page, force)),
+          )
+        : tab.id.startsWith('q:')
+        ? DramaFeed(
+            load: (page, force) =>
+                _saved(catalog.search(tab.id.substring(2), page: page)),
           )
         : DramaFeed(
             cached: () => catalog.cached(tab),

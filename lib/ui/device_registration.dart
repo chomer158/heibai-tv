@@ -43,7 +43,7 @@ class _DeviceRegistrationGateState extends State<DeviceRegistrationGate> {
     ];
     var ready = pending.isEmpty;
     if (!ready && mounted) {
-      await runStartupChecks(context, widget.store, checkModules: false);
+      await runStartupChecks(context, widget.store);
       if (!mounted) return;
       ready =
           await showDialog<bool>(
