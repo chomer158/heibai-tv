@@ -21,6 +21,7 @@ class UserEditor extends StatefulWidget {
 
 class _UserEditorState extends State<UserEditor> {
   late final _name = TextEditingController(text: widget.profile?.name ?? '');
+  late final _bio = TextEditingController(text: widget.profile?.bio ?? '');
   final _pin = TextEditingController();
   final _confirm = TextEditingController();
   late final _sources = {
@@ -40,6 +41,7 @@ class _UserEditorState extends State<UserEditor> {
   @override
   void dispose() {
     _name.dispose();
+    _bio.dispose();
     _pin.dispose();
     _confirm.dispose();
     super.dispose();
@@ -74,6 +76,7 @@ class _UserEditorState extends State<UserEditor> {
       sources: _sources.toList(),
       download: _download,
       browse: _browse,
+      bio: _bio.text,
       pin: _clearPin
           ? ''
           : _pin.text.isEmpty
@@ -161,6 +164,35 @@ class _UserEditorState extends State<UserEditor> {
                     controller: _name,
                     hint: tr('1 至 40 个字符'),
                     maxLength: 40,
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      Text(
+                        tr('个人简介'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 13,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      FormTextField(
+                        controller: _bio,
+                        multiline: true,
+                        maxLength: 80,
+                        decoration: InputDecoration(
+                          hintText: tr('一句话介绍自己，不写也行'),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

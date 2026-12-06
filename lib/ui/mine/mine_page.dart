@@ -11,12 +11,15 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
-import '../shell/app_shell.dart';
+import '../modules/modules_page.dart';
 import '../settings/settings_page.dart';
+import '../settings/source_account_view.dart';
+import '../shell/app_shell.dart';
+import '../users/user_editor.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
-import '../widgets/page_header.dart';
 import '../widgets/group_card.dart';
+import '../widgets/page_header.dart';
 
 class MinePage extends StatelessWidget {
   const MinePage({
@@ -63,11 +66,11 @@ class MinePage extends StatelessWidget {
     ),
   );
 
-  Widget _userCard(BuildContext context) =>
-      _UserCard(store: store, onTap: () => openUsers(context, store));
-
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
+
+  void _openModules(BuildContext context) =>
+      openPage<void>(context, (_) => ModulesPage(store: store));
 
   Widget _entries(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,8 +79,19 @@ class MinePage extends StatelessWidget {
       if (store.canDownload)
         _Entry(
           icon: Icons.download_rounded,
-          title: tr('下载'),
+          title: tr('我的下载'),
           onTap: () => _openDownloads(context),
+        ),
+      _Entry(
+        icon: Icons.history_rounded,
+        title: tr('观看历史'),
+        onTap: () => _openHistory(context),
+      ),
+      if (store.profile.admin)
+        _Entry(
+          icon: Icons.extension_outlined,
+          title: tr('站源与模块'),
+          onTap: () => _openModules(context),
         ),
       _Entry(
         icon: Icons.settings_outlined,
@@ -111,48 +125,60 @@ class MinePage extends StatelessWidget {
     );
   }
 
-  Widget _phone(BuildContext context) {
+  Widget _recent(BuildContext context, {required int limit}) {
     const width = 100.0;
-    final history = store.history.take(20).toList();
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        PageHeader(title: tr('我的')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _userCard(context),
-        ),
-        SectionHeader(
-          title: tr('最近观看'),
-          action: tr('全部'),
-          onAction: () => _openHistory(context),
-        ),
-        const SizedBox(height: 6),
-        if (history.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _EmptyHistory(height: 150),
-          )
-        else
-          SizedBox(
-            height: ProgressPoster.extentFor(context, width),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: history.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) =>
-                  _poster(context, history[index], width),
-            ),
-          ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _entries(context),
-        ),
-      ],
+    final history = store.history.take(limit).toList();
+    if (history.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        child: _EmptyHistory(height: 150),
+      );
+    }
+    return SizedBox(
+      height: ProgressPoster.extentFor(context, width),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: history.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) =>
+            _poster(context, history[index], width),
+      ),
     );
   }
+
+  Widget _phone(BuildContext context) => ListView(
+    padding: const EdgeInsets.only(bottom: 24),
+    children: [
+      PageHeader(title: tr('我的')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _ProfileHeader(store: store, downloads: downloads),
+      ),
+      SectionHeader(
+        title: tr('最近在看'),
+        action: tr('全部'),
+        onAction: () => _openHistory(context),
+      ),
+      const SizedBox(height: 6),
+      _recent(context, limit: 12),
+      const SizedBox(height: 18),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _Heatmap(history: store.history),
+      ),
+      const SizedBox(height: 18),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _AccountsCard(store: store),
+      ),
+      const SizedBox(height: 18),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _entries(context),
+      ),
+    ],
+  );
 
   Widget _wide(BuildContext context) {
     final desktop = AppScope.formFactorOf(context) == FormFactor.window;
@@ -166,7 +192,9 @@ class MinePage extends StatelessWidget {
         final summary = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _userCard(context),
+            _ProfileHeader(store: store, downloads: downloads),
+            const SizedBox(height: 16),
+            _AccountsCard(store: store),
             const SizedBox(height: 16),
             _entries(context),
           ],
@@ -175,7 +203,7 @@ class MinePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionHeader(
-              title: tr('最近观看'),
+              title: tr('最近在看'),
               action: tr('全部'),
               onAction: () => _openHistory(context),
               padding: split ? const EdgeInsets.only(left: 4) : sectionPadding,
@@ -186,6 +214,8 @@ class MinePage extends StatelessWidget {
               split ? width - side - gap : width,
               desktop: desktop,
             ),
+            const SizedBox(height: 18),
+            _Heatmap(history: store.history),
           ],
         );
         return ListView(
@@ -249,7 +279,7 @@ class MinePage extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        tr('最近观看'),
+                        tr('最近在看'),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -290,9 +320,7 @@ class MinePage extends StatelessWidget {
                         primary: true,
                         focusNode: recent.isEmpty ? entryFocus : null,
                         title: store.profile.name,
-                        subtitle: tr('{0} · 切换用户', [
-                          store.profile.admin ? tr('管理员') : tr('普通用户'),
-                        ]),
+                        subtitle: tr('切换用户'),
                         onTap: () => openUsers(context, store),
                       ),
                     ),
@@ -366,161 +394,408 @@ class MinePage extends StatelessWidget {
   }
 }
 
-class _UserCard extends StatelessWidget {
-  const _UserCard({required this.store, required this.onTap});
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.store, required this.downloads});
   final LocalStore store;
-  final VoidCallback onTap;
+  final DownloadOverview downloads;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final profile = store.profile;
     final name = profile.name.trim();
-    final initial = name.isEmpty ? '黑' : name.substring(0, 1);
+    final displayName = name.isEmpty ? tr('黑白观众') : name;
+    final bio = profile.bio.trim().isEmpty
+        ? tr('看过 {0} 部，追着 {1} 部', [
+            store.history.length,
+            store.favorites.length,
+          ])
+        : profile.bio.trim();
     final watched = store.history.length;
+    final following = store.favorites.length;
+    final finished = store.history.where((entry) => entry.finished).length;
     return FocusRing(
-      radius: 24,
+      radius: 26,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.primary.withValues(alpha: 0.22),
-                  colors.surfaceContainer,
-                ],
-              ),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                colors.primary.withValues(alpha: 0.28),
+                colors.surfaceContainer,
+              ],
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                spacing: 16,
-                children: [
-                  Row(
-                    spacing: 14,
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [colors.primary, colors.tertiary],
-                          ),
-                        ),
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: colors.onPrimary,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
-                          children: [
-                            Text(
-                              name.isEmpty ? tr('黑白观众') : name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -34,
+                top: -34,
+                child: Container(
+                  width: 140,
+                  height: 140,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.primary.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Avatar(name: displayName, seed: profile.id),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                            Text(
-                              tr('轻点切换用户'),
-                              style: TextStyle(
-                                fontSize: 12.5,
+                              Text(
+                                bio,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.35,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (profile.admin)
+                          FocusRing(
+                            radius: 20,
+                            child: IconButton(
+                              tooltip: tr('编辑资料'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => openPage<void>(
+                                context,
+                                (_) => UserEditor(store: store, profile: profile),
+                              ),
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                size: 19,
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          profile.admin ? tr('管理员') : tr('普通用户'),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: colors.primary,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      _stat(colors, '$watched', tr('看过')),
-                      _sep(colors),
-                      _stat(
-                        colors,
-                        store.canDownload ? tr('开启') : tr('关闭'),
-                        tr('下载'),
-                      ),
-                      _sep(colors),
-                      _stat(colors, tr('本机'), tr('数据')),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _Stat(value: '$watched', label: tr('看过')),
+                        _Stat(value: '$following', label: tr('追剧')),
+                        _Stat(value: '${downloads.completed}', label: tr('下载')),
+                        _Stat(value: '$finished', label: tr('看完')),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
-
-  Widget _stat(ColorScheme colors, String value, String label) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
-        ),
-      ],
-    ),
-  );
-
-  Widget _sep(ColorScheme colors) => Container(
-    width: 1,
-    height: 26,
-    margin: const EdgeInsets.symmetric(horizontal: 12),
-    color: colors.outlineVariant.withValues(alpha: 0.5),
-  );
 }
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.name,
+    required this.seed,
+    this.size = 62,
+  });
+  final String name;
+  final String seed;
+  final double size;
+
+  List<Color> _colors(ColorScheme colors) {
+    final index = seed.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % 4;
+    final pairs = [
+      [colors.primary, colors.tertiary],
+      [colors.tertiary, colors.secondary],
+      [colors.secondary, colors.primary],
+      [colors.primary, colors.secondary],
+    ];
+    return pairs[index];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final initial = name.isEmpty
+        ? '黑'
+        : String.fromCharCode(name.runes.first);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: _colors(colors),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.w800,
+          color: colors.onPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Heatmap extends StatelessWidget {
+  const _Heatmap({required this.history});
+  final List<WatchEntry> history;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final counts = <DateTime, int>{};
+    for (final entry in history) {
+      final time = entry.updatedAt.toLocal();
+      final day = DateTime(time.year, time.month, time.day);
+      counts[day] = (counts[day] ?? 0) + 1;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = today.subtract(
+      Duration(days: today.weekday % 7 + 7 * 11),
+    );
+    final activeDays = counts.keys
+        .where((day) => !day.isBefore(start))
+        .length;
+    Color colorOf(int value) => value <= 0
+        ? colors.surfaceContainerHighest
+        : value == 1
+        ? colors.primary.withValues(alpha: 0.35)
+        : value <= 3
+        ? colors.primary.withValues(alpha: 0.62)
+        : colors.primary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                tr('观看活跃度'),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                tr('最近 12 周'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 3.0;
+              final width = constraints.maxWidth.clamp(0.0, 420.0);
+              final cell = ((width - gap * 11) / 12).clamp(10.0, 28.0);
+              return Row(
+                children: [
+                  for (var week = 0; week < 12; week++)
+                    Padding(
+                      padding: EdgeInsets.only(right: week == 11 ? 0 : gap),
+                      child: Column(
+                        children: [
+                          for (var day = 0; day < 7; day++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: day == 6 ? 0 : gap,
+                              ),
+                              child: Container(
+                                width: cell,
+                                height: cell,
+                                decoration: BoxDecoration(
+                                  color: colorOf(
+                                    counts[start.add(
+                                          Duration(days: week * 7 + day),
+                                        )] ??
+                                        0,
+                                  ),
+                                  borderRadius: BorderRadius.circular(2.5),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Text(
+            activeDays == 0
+                ? tr('这 12 周还没有观看记录')
+                : tr('这 12 周有 {0} 天在看，按每部剧最后的追剧进度统计', [activeDays]),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountsCard extends StatelessWidget {
+  const _AccountsCard({required this.store});
+  final LocalStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final profile = store.profile;
+    final name = profile.name.trim().isEmpty
+        ? tr('黑白观众')
+        : profile.name.trim();
+    final accountSites = [
+      for (final site in SourceSite.values)
+        if (site.account && store.allowsSource(site.id)) site,
+    ];
+    return GroupCard(
+      children: [
+        TileFocus(
+          builder: (focusNode) => ListTile(
+            focusNode: focusNode,
+            minTileHeight: 68,
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+            leading: _Avatar(name: name, seed: profile.id, size: 40),
+            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              tr('本机用户 · {0}', [profile.admin ? tr('主账号') : tr('观众')]),
+            ),
+            trailing: FocusRing(
+              radius: 20,
+              child: TextButton(
+                onPressed: () => openUsers(context, store),
+                child: Text(tr('切换')),
+              ),
+            ),
+          ),
+        ),
+        if (accountSites.isNotEmpty) ...[
+          for (final site in accountSites)
+            TileFocus(
+              builder: (focusNode) => ListTile(
+                focusNode: focusNode,
+                minTileHeight: 64,
+                contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                leading: Icon(
+                  Icons.account_circle_outlined,
+                  color: colors.onSurfaceVariant,
+                ),
+                title: Text(site.name),
+                subtitle: Text(tr('登录后可同步追剧、解锁画质')),
+                trailing: SourceAccountButton(
+                  source: site.id,
+                  sourceName: site.name,
+                  admin: profile.admin,
+                ),
+              ),
+            ),
+        ] else
+          ListTile(
+            minTileHeight: 64,
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            leading: Icon(
+              Icons.account_circle_outlined,
+              color: colors.onSurfaceVariant,
+            ),
+            title: Text(tr('站源账号')),
+            subtitle: Text(tr('安装支持账号的站源后，可以在这里登录')),
+          ),
+      ],
+    );
+  }
+}
+
 class _Entry extends StatelessWidget {
   const _Entry({required this.icon, required this.title, required this.onTap});
   final IconData icon;

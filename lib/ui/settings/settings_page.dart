@@ -22,20 +22,18 @@ typedef _Subpage = ({String title, WidgetBuilder body});
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   context,
-  (context) => settingsSplit(context)
-      ? SettingsPage(store: store, initialGroup: SettingsGroup.users)
-      : Scaffold(
-          appBar: AppBar(title: Text(SettingsGroup.users.label)),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              UsersView(
-                store: store,
-                open: (title, body) => _openFullPage(context, title, body),
-              ),
-            ],
-          ),
+  (context) => Scaffold(
+    appBar: AppBar(title: Text(SettingsGroup.users.label)),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        UsersView(
+          store: store,
+          open: (title, body) => _openFullPage(context, title, body),
         ),
+      ],
+    ),
+  ),
 );
 
 Future<void> openProxySettings(BuildContext context, LocalStore store) =>

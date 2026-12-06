@@ -15,6 +15,7 @@ class LocalProfile {
     this.sources = const [],
     this.download = true,
     this.browse = true,
+    this.bio = '',
     this.salt = '',
     this.pinHash = '',
   });
@@ -24,6 +25,7 @@ class LocalProfile {
   final List<String> sources;
   final bool download;
   final bool browse;
+  final String bio;
   final String salt;
   final String pinHash;
   bool get protected => salt.isNotEmpty && pinHash.isNotEmpty;
@@ -36,6 +38,7 @@ class LocalProfile {
     'sources': sources,
     'download': download,
     'browse': browse,
+    'bio': bio,
     'salt': salt,
     'pinHash': pinHash,
   };
@@ -45,6 +48,7 @@ class LocalProfile {
     final name = (value['name'] as String).trim();
     final admin = value['admin'] == true;
     final sources = (value['sources'] as List).cast<String>().toSet().toList();
+    final bio = (value['bio'] as String? ?? '').trim();
     final salt = value['salt'] as String? ?? '';
     final hash = value['pinHash'] as String? ?? '';
     if (!RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(id) ||
@@ -53,6 +57,7 @@ class LocalProfile {
         (value.containsKey('browse') && value['browse'] is! bool) ||
         name.isEmpty ||
         name.length > 40 ||
+        bio.length > 80 ||
         admin != (id == 'default') ||
         sources.any((id) => !validSourceId(id)) ||
         (salt.isEmpty != hash.isEmpty) ||
@@ -68,6 +73,7 @@ class LocalProfile {
       sources: sources,
       download: value['download'] != false,
       browse: value['browse'] != false,
+      bio: bio,
       salt: salt,
       pinHash: hash,
     );

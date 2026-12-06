@@ -139,6 +139,28 @@ class LocalStore extends ChangeNotifier {
     if (!_profiles.any((profile) => profile.id == _current)) {
       _current = _profiles.firstWhere((profile) => profile.admin).id;
     }
+    if (_profiles.any(
+      (profile) => profile.id == 'default' && profile.name == '管理员',
+    )) {
+      _profiles = [
+        for (final profile in _profiles)
+          if (profile.id == 'default' && profile.name == '管理员')
+            LocalProfile(
+              id: profile.id,
+              name: tr('黑白观众'),
+              admin: profile.admin,
+              sources: profile.sources,
+              download: profile.download,
+              browse: profile.browse,
+              bio: profile.bio,
+              salt: profile.salt,
+              pinHash: profile.pinHash,
+            )
+          else
+            profile,
+      ];
+      await _saveUsers(_profiles, _current, _forceLogin);
+    }
     _configurationError = null;
     _locked = forceLogin && profile.protected;
     await _loadUser();
@@ -165,7 +187,7 @@ class LocalStore extends ChangeNotifier {
       throw FormatException(tr('已有用户配置缺失'));
     }
     final profiles = rawProfiles == null
-        ? [LocalProfile(id: 'default', name: tr('管理员'), admin: true)]
+        ? [LocalProfile(id: 'default', name: tr('黑白观众'), admin: true)]
         : _readProfiles(jsonDecode(rawProfiles));
     final contents = <String, Object?>{
       _settingsFile: {
@@ -1391,14 +1413,19 @@ class LocalStore extends ChangeNotifier {
     required List<String> sources,
     required bool download,
     bool browse = true,
+    String bio = '',
     String? pin,
   }) => _queue(() async {
     _requireAdmin();
     final old = _profiles.where((profile) => profile.id == id).firstOrNull;
     final targetId = old?.id ?? randomProfileToken();
     final cleanName = name.trim();
+    final cleanBio = bio.trim();
     if (cleanName.isEmpty || cleanName.length > 40) {
       throw StateError(tr('用户名需要 1 至 40 个字符'));
+    }
+    if (cleanBio.length > 80) {
+      throw StateError(tr('个人简介最多 80 个字符'));
     }
     if (sources.any((source) => !validSourceId(source))) {
       throw StateError(tr('站源无效'));
@@ -1434,6 +1461,7 @@ class LocalStore extends ChangeNotifier {
       sources: sources.toSet().toList(),
       download: download,
       browse: targetId == 'default' ? true : browse,
+      bio: cleanBio,
       salt: salt,
       pinHash: hash,
     );
