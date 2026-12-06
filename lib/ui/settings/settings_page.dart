@@ -10,7 +10,7 @@ import '../../resource_settings_editor.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
-import '../users/users_view.dart';
+import '../users/switch_user_page.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
@@ -22,18 +22,7 @@ typedef _Subpage = ({String title, WidgetBuilder body});
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   context,
-  (context) => Scaffold(
-    appBar: AppBar(title: Text(SettingsGroup.users.label)),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        UsersView(
-          store: store,
-          open: (title, body) => _openFullPage(context, title, body),
-        ),
-      ],
-    ),
-  ),
+  (context) => SwitchUserPage(store: store),
 );
 
 Future<void> openProxySettings(BuildContext context, LocalStore store) =>
