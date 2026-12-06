@@ -2,7 +2,7 @@
 
 自用的短剧/影视客户端构建，基于 [小果影视（guoapp）](https://github.com/Xanerix/guoapp) 改造，遵循 GPL-3.0。
 
-- **内置站源**：黄果视频、黄果 AI、剧果（模块代码来自 [guoapp-modules](https://github.com/guoapp-modules)，各自保留原许可证）
+- **内置站源**：红果、黄果视频、黄果 AI、剧果（模块代码来自 [guoapp-modules](https://github.com/guoapp-modules) 与官方安装包内的红果模块，各自保留原许可证，其中红果为 GPL-3.0-only）
 - **包名**：`app.heibai.duanju`（不会覆盖官方版，可与官方版共存）
 - **构建**：GitHub Actions 出 Android（arm64-v8a / armeabi-v7a / x86_64）与 Windows 包
 
