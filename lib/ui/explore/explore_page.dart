@@ -191,7 +191,7 @@ class ExplorePageState extends State<ExplorePage> {
                         )
                       : StatusView(
                           title: tr('这个来源暂时连不上'),
-                          message: tr('点播放页顶部的「换线路」试试；还不行就过一会儿再来。'),
+                          message: tr('换一个来源试试：点右上角的圆形按钮就能选；或者点播放页的「换线路」。'),
                           icon: Icons.public_off_rounded,
                         ),
                 ),
@@ -269,6 +269,8 @@ class ExplorePageState extends State<ExplorePage> {
                     onForgetSearch: (query) => widget.store
                         .forgetSearch(query)
                         .catchError((Object _) {}),
+                    onSwitchSource: (anchor) =>
+                        pickSource(anchor, widget.store),
                     onOpenSearch: () =>
                         openSearch(context, widget.store, source),
                     onSearchSubmitted: (query) =>

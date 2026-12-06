@@ -39,8 +39,8 @@ Future<void> showFirstRunGuide(BuildContext context, LocalStore store) async {
             const SizedBox(height: 18),
             _Step(
               icon: Icons.public_rounded,
-              title: tr('打开就是剧库'),
-              body: tr('红果、黄果短剧、短剧合集、黄豆爽都已经内置好，打开就能看，不用注册。'),
+              title: tr('先选一个来源'),
+              body: tr('红果、黄果短剧、短剧合集、黄豆爽，随便点一个都能看，不用注册。'),
             ),
             _Step(
               icon: Icons.touch_app_rounded,
@@ -70,7 +70,7 @@ Future<void> showFirstRunGuide(BuildContext context, LocalStore store) async {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      tr('某一条偶尔打不开，是那个站自己的问题——点播放页顶部的「换线路」换一条试试。'),
+                      tr('某一条偶尔打不开，是那个站自己的问题——换个来源，或者点播放页顶部的「换线路」试试。'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
