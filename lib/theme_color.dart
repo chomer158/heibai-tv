@@ -7,7 +7,8 @@ enum ThemeColor {
   amber('琥珀', 0xFFB37000),
   teal('青绿', 0xFF009C84),
   blue('海蓝', 0xFF0089D0),
-  violet('蓝紫', 0xFF7970D5);
+  violet('蓝紫', 0xFF7970D5),
+  sakura('樱粉二次元', 0xFFFF5F9E);
 
   const ThemeColor(this._label, this.seed);
   final String _label;

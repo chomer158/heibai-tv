@@ -52,6 +52,8 @@ abstract final class AppTheme {
     bool pureBlack = false,
   }) {
     final white = seed == Colors.white;
+    // 「樱粉二次元」主题：底色带一点粉紫，卡片更圆，整体更软。
+    final anime = seed == const Color(0xFFFF5F9E);
     var seeded = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: brightness,
@@ -77,7 +79,11 @@ abstract final class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       fontFamilyFallback: cjkFontFallback,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: anime
+          ? (brightness == Brightness.dark
+                ? const Color(0xFF140E1A)
+                : const Color(0xFFFFF4F9))
+          : scheme.surface,
       pageTransitionsTheme: pageTransitions(television: television),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
