@@ -1,8 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_build.dart';
 import '../../app_device.dart';
@@ -111,20 +109,6 @@ Map<TelevisionDecoder, String> get _androidDecoders => {
   ..._decoders,
   TelevisionDecoder.hardwareDirect: tr('硬解（直通）'),
 };
-List<List<(String, String)>> get _links => [
-  [
-    (tr('GitHub · 重建版'), const String.fromEnvironment('PROJECT_URL')),
-    (tr('GitHub · 原作者'), 'https://github.com/fish2018'),
-  ],
-  [
-    (tr('Telegram · 交流群组'), const String.fromEnvironment('TELEGRAM_GROUP_URL')),
-    (
-      tr('Telegram · 更新频道'),
-      const String.fromEnvironment('TELEGRAM_CHANNEL_URL'),
-    ),
-  ],
-  [(tr('感谢赞助 · mnyyds'), 'https://github.com/mnyyds')],
-];
 
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
@@ -787,34 +771,7 @@ class SettingsSection extends StatelessWidget {
           ),
         ],
       ),
-      for (final links in _links)
-        if (links.any((link) => link.$2.isNotEmpty))
-          SettingsCard(
-            children: [
-              for (final (title, url) in links)
-                if (url.isNotEmpty)
-                  SettingsTile(
-                    title: title,
-                    subtitle: url.replaceFirst('https://', ''),
-                    onTap: () => _openLink(context, url),
-                  ),
-            ],
-          ),
     ];
-  }
-
-  Future<void> _openLink(BuildContext context, String url) async {
-    final opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    ).catchError((_) => false);
-    if (opened) return;
-    await Clipboard.setData(ClipboardData(text: url));
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(tr('无法打开浏览器，链接已复制'))));
-    }
   }
 
   List<Widget> _diagnostics() => [
