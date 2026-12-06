@@ -16,7 +16,7 @@ import 'user_editor.dart';
 const maxProfiles = 20;
 
 String profileSummary(LocalProfile profile) {
-  if (profile.admin) return tr('管理员 · 全部权限');
+  if (profile.admin) return tr('主账号 · 全部功能');
   final sources = [
     for (final site in SourceSite.values)
       if (profile.sources.contains(site.id)) site.name,
@@ -53,7 +53,7 @@ class UsersView extends StatelessWidget {
     profile == null
         ? tr('添加用户')
         : profile.admin
-        ? tr('编辑管理员')
+        ? tr('编辑主账号')
         : tr('编辑用户'),
     (_) => UserEditor(store: store, profile: profile),
   );
@@ -96,7 +96,7 @@ class UsersView extends StatelessWidget {
                 SettingsTile(
                   title: tr('添加用户'),
                   subtitle: !adminProtected
-                      ? tr('需要先为管理员设置密码')
+                      ? tr('需要先为主账号设置密码')
                       : full
                       ? tr('最多 {0} 个用户', [maxProfiles])
                       : null,
