@@ -166,6 +166,19 @@ const englishTexts = <String, String>{
       'The system reported an error reading or writing local records, so access is locked. Existing records are kept. Reload later; if it keeps happening, check the error in the logs.',
   '已有用户配置缺失': 'Existing user profiles are missing',
   '管理员': 'Admin',
+  '主账号': 'Owner',
+  '主账号 · 全部功能': 'Owner · Full access',
+  '编辑主账号': 'Edit owner',
+  '需要先为主账号设置密码': 'Set an owner password first',
+  '主账号可以访问全部站源和功能。存在其他用户时不能取消主账号密码。':
+      'The owner can access all sources and features. You can\'t remove the owner password while other users exist.',
+  '请先为主账号设置密码，再创建或修改其他用户':
+      'Set an owner password before creating or changing other users',
+  '存在其他用户时不能取消主账号密码':
+      'You can\'t remove the owner password while other users exist',
+  '不能删除主账号': 'The owner can\'t be deleted',
+  '本机用户': 'This device user',
+  '需要主账号': 'Owner required',
   '配置待恢复': 'Settings pending restore',
   '未能保存，原有记录已保留；请检查存储空间和权限后重试':
       'Couldn\'t save; existing records are kept. Check storage space and permissions, then try again',
