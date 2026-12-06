@@ -250,7 +250,7 @@ class _StorageViewState extends State<StorageView> {
             const Divider(indent: 16, endIndent: 16),
             SettingsTile(
               title: tr('更改并迁移目录'),
-              subtitle: admin ? tr('下载会先暂停，复制成功后清理旧目录') : tr('需要管理员'),
+              subtitle: admin ? tr('下载会先暂停，复制成功后清理旧目录') : tr('需要主账号'),
               enabled: admin,
               onTap: _move,
             ),
@@ -258,7 +258,7 @@ class _StorageViewState extends State<StorageView> {
             SettingsTile(
               title: tr('恢复默认下载目录'),
               subtitle: !admin
-                  ? tr('需要管理员')
+                  ? tr('需要主账号')
                   : isDefault
                   ? tr('正在使用默认目录')
                   : tr('迁移回应用默认目录'),
