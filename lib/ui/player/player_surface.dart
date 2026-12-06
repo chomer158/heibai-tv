@@ -1412,8 +1412,7 @@ class PlaybackFailure extends StatelessWidget {
                       child: Text(tr('改为在线播放')),
                     ),
                   TextButton(
-                    onPressed: () =>
-                        pickSource(context, AppScope.of(context).store),
+                    onPressed: () => pickSource(context, session.store),
                     child: Text(tr('换个来源')),
                   ),
                 ],
