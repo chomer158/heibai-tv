@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_language.dart';
 import '../../local_store.dart';
 import '../widgets/group_card.dart';
+import 'users_view.dart';
 
 /// 干净的「切换用户」页：选人、输密码，不再把用户管理混进来。
 class SwitchUserPage extends StatelessWidget {
