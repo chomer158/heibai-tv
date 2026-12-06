@@ -1,0 +1,181 @@
+// 短剧合集：直接对接 MacCMS 采集接口（provide/vod），拿到的就是 m3u8
+const primaryRoot = "https://api.wujinapi.me";
+const backupRoot = "https://api.guangsuapi.com";
+const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
+const channel = "短剧合集";
+const pageSize = 36;
+
+// 分类：id 编码成「接口前缀 + 该接口的分类 id」
+const catalog = [
+  { id: "w41", name: "短剧" },
+  { id: "w62", name: "擦边短剧" },
+  { id: "w63", name: "漫剧" },
+  { id: "g51", name: "擦边短剧B" },
+  { id: "g52", name: "AI漫剧B" },
+];
+
+const apiRoots = { w: primaryRoot, g: backupRoot };
+const idPattern = /^[a-z][0-9]{1,9}$/;
+const itemPattern = /^([a-z])([1-9][0-9]{0,17})$/;
+
+function apiUrl(prefix, params) {
+  const root = apiRoots[prefix] || primaryRoot;
+  return root + "/api.php/provide/vod/?" + params;
+}
+
+function fetchJson(url) {
+  const body = host.fetchText({ url, referer: "", userAgent, noCache: true }).body;
+  if (!body || body.length < 2) throw new Error("短剧合集接口没有返回内容");
+  const start = body.indexOf("{");
+  if (start < 0) throw new Error("短剧合集接口返回的不是 JSON");
+  return JSON.parse(body.slice(start));
+}
+
+function truncate(text, limit) {
+  const chars = Array.from(String(text || "").trim());
+  return chars.length <= limit ? chars.join("") : chars.slice(0, limit).join("") + "…";
+}
+
+function stripTags(value) {
+  return String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function playGroups(raw) {
+  // vod_play_url 形如「第1集$url#第2集$url」，多线路用 $$$ 分隔，取第一条线路
+  return String(raw || "").split("$$$").filter(function (group) {
+    return String(group).trim() !== "";
+  });
+}
+
+function episodeList(raw) {
+  const groups = playGroups(raw);
+  if (groups.length === 0) return [];
+  const episodes = [];
+  const seen = new Set();
+  const parts = groups[0].split("#");
+  for (let index = 0; index < parts.length; index++) {
+    const part = String(parts[index]).trim();
+    if (part === "") continue;
+    const separator = part.indexOf("$");
+    const title = separator >= 0 ? part.slice(0, separator) : "第 " + (index + 1) + " 集";
+    const url = separator >= 0 ? part.slice(separator + 1).trim() : part;
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    episodes.push({ title: truncate(title || "第 " + (index + 1) + " 集", 64), url });
+  }
+  return episodes;
+}
+
+function toDrama(prefix, row) {
+  const sourceId = prefix + String(row.vod_id);
+  const cover = String(row.vod_pic || "").trim();
+  const remark = stripTags(row.vod_remarks || "");
+  return {
+    id: host.dramaId(sourceId),
+    source: host.source,
+    sourceId,
+    title: truncate(row.vod_name, 200),
+    name: truncate(row.vod_name, 200),
+    cover,
+    coverUrl: cover,
+    channelName: channel,
+    categoryName: truncate(row.type_name || "短剧", 32),
+    remark,
+    badge: remark,
+    episodeCount: episodeList(row.vod_play_url).length || undefined,
+  };
+}
+
+function catalogPage(page, category, query, forcedPrefix) {
+  page = Math.max(1, Math.min(100000, Math.floor(page) || 1));
+  let prefix = forcedPrefix || "w";
+  let typeId = "";
+  if (category && idPattern.test(category)) {
+    prefix = category.charAt(0);
+    typeId = category.slice(1);
+  }
+  const params = ["ac=detail", "pg=" + page, "pagesize=" + pageSize];
+  if (typeId) params.push("t=" + typeId);
+  if (query) params.push("wd=" + encodeURIComponent(query));
+  let json = fetchJson(apiUrl(prefix, params.join("&")));
+  let rows = Array.isArray(json.list) ? json.list : [];
+  // 主接口这一页空了就退到备用接口再试一次
+  if (rows.length === 0 && prefix === "w") {
+    json = fetchJson(apiUrl("g", params.join("&")));
+    rows = Array.isArray(json.list) ? json.list : [];
+    if (rows.length > 0) prefix = "g";
+  }
+  const items = rows.map(function (row) {
+    return toDrama(prefix, row);
+  });
+  const pageCount = Number(json.pagecount || json.page || 0);
+  return { items, hasMore: pageCount > page };
+}
+
+function findRow(prefix, sourceId) {
+  const json = fetchJson(apiUrl(prefix, "ac=detail&ids=" + sourceId));
+  const rows = Array.isArray(json.list) ? json.list : [];
+  for (const row of rows) {
+    if (String(row.vod_id) === String(sourceId)) return row;
+  }
+  return rows[0] || null;
+}
+
+module.exports = {
+  validCategory(category) {
+    return category === "" || idPattern.test(category);
+  },
+
+  categories() {
+    return catalog.slice();
+  },
+
+  catalogPage(page, category) {
+    return catalogPage(page, category, "");
+  },
+
+  search(page, query) {
+    // 主接口的搜索被 Cloudflare 挡着，搜索走备用接口
+    return catalogPage(page, "", String(query || ""), "g");
+  },
+
+  detail(sourceId) {
+    const match = String(sourceId || "").match(itemPattern);
+    if (!match) throw new Error("短剧合集条目编号无效");
+    const prefix = match[1];
+    const vid = match[2];
+    const row = findRow(prefix, vid);
+    if (!row) throw new Error("短剧合集没有找到这部剧");
+    const drama = toDrama(prefix, row);
+    const episodes = episodeList(row.vod_play_url);
+    if (episodes.length === 0) throw new Error("短剧合集这部剧暂无播放地址");
+    const description = truncate(stripTags(row.vod_content || ""), 8000) || truncate(stripTags(row.vod_blurb || ""), 8000);
+    drama.desc = description;
+    drama.intro = description;
+    drama.totalEpisode = episodes.length;
+    const chapters = episodes.map(function (episode, index) {
+      return {
+        id: host.chapterId(sourceId, String(index)),
+        source: host.source,
+        title: episode.title,
+        index: index + 1,
+        pageUrl: episode.url,
+      };
+    });
+    return { drama, chapters };
+  },
+
+  resolveMedia(task) {
+    let url = String((task.chapter && task.chapter.pageUrl) || "");
+    if (!/^https?:\/\//i.test(url)) throw new Error("短剧合集播放地址无效，请刷新详情");
+    // 备用接口给的是播放页地址，真正的播放列表在它目录下的 index.m3u8
+    if (!/\.m3u8(\?|$)/i.test(url)) {
+      url = url.replace(/\/+$/, "") + "/index.m3u8";
+    }
+    return host.prepareWebMedia({ url, referer: "" }, channel);
+  },
+};

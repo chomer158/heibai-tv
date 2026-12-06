@@ -1,0 +1,14 @@
+{
+  "id": "duanjuapi",
+  "name": "短剧合集",
+  "version": "1.0.0",
+  "description": "短剧 · 漫剧 · 擦边短剧（采集接口）",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": ["api.wujinapi.me", "api.guangsuapi.com"],
+  "capabilities": ["search"],
+  "aliases": ["duanjuapi"],
+  "baseUrl": "https://api.wujinapi.me",
+  "allowEmptyCatalog": true
+}
