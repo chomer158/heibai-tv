@@ -1,14 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_language.dart';
 import '../app_update.dart';
 import '../core_bridge.dart';
 import '../drama_social.dart';
 import '../local_store.dart';
+import '../update_downloader.dart';
 import 'app_scope.dart';
 import 'modules/module_update_prompt.dart';
 
@@ -73,10 +72,8 @@ Future<void> _checkAppUpdateAtStartup(
       await store.setCheckUpdates(false);
     case _UpdateChoice.skip:
       await store.setIgnoredUpdate(update.version);
-    case _UpdateChoice.download:
-      if (context.mounted) await _openRelease(context, update.url);
-    case _UpdateChoice.mirrorDownload:
-      if (context.mounted) await _openMirrorDownload(context, update);
+    case _UpdateChoice.download || _UpdateChoice.mirrorDownload:
+      if (context.mounted) await _installUpdate(context, update);
     case _UpdateChoice.dismiss || null:
       return;
   }
@@ -116,10 +113,9 @@ Future<void> checkUpdateManually(BuildContext context) async {
   if (!context.mounted) return;
   final choice = await _askUpdate(context, current, update, manual: true);
   if (!context.mounted) return;
-  if (choice == _UpdateChoice.mirrorDownload) {
-    await _openMirrorDownload(context, update);
-  } else if (choice == _UpdateChoice.download) {
-    await _openRelease(context, update.url);
+  if (choice == _UpdateChoice.mirrorDownload ||
+      choice == _UpdateChoice.download) {
+    await _installUpdate(context, update);
   }
 }
 
@@ -154,7 +150,6 @@ class _UpdateDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final hasDirect = update.downloadUrl.isNotEmpty;
     final smallMuted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
       height: 1.4,
@@ -268,9 +263,9 @@ class _UpdateDialog extends StatelessWidget {
                   autofocus: true,
                   onPressed: () => Navigator.pop(
                     context,
-                    hasDirect ? _UpdateChoice.mirrorDownload : _UpdateChoice.download,
+                    _UpdateChoice.download,
                   ),
-                  child: Text(hasDirect ? tr('立即更新') : tr('打开更新页')),
+                  child: Text(tr('立即更新')),
                 ),
               ),
               const SizedBox(height: 4),
@@ -317,36 +312,85 @@ class _UpdateDialog extends StatelessWidget {
   }
 }
 
-Future<void> _openMirrorDownload(BuildContext context, AppUpdate update) async {
+Future<void> _installUpdate(BuildContext context, AppUpdate update) async {
   final repository = AppScope.of(context).repository;
-  final messenger = ScaffoldMessenger.of(context);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(tr('正在选择可用镜像…'))));
-  try {
-    final resolved = await repository.resolveUpdateDownload(update.downloadUrl);
-    if (!context.mounted) return;
-    messenger.hideCurrentSnackBar();
-    await _openRelease(context, resolved);
-  } catch (_) {
-    if (!context.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(tr('镜像暂不可用，已改为打开 GitHub 发布页'))));
-    await _openRelease(context, update.url);
+  var url = '';
+  if (update.downloadUrl.isNotEmpty) {
+    try {
+      url = await repository.resolveUpdateDownload(update.downloadUrl);
+    } catch (_) {
+      url = update.downloadUrl;
+    }
   }
-}
+  if (url.isEmpty) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('没拿到下载地址，过一会儿再试'))),
+      );
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  final progress = ValueNotifier<double>(0);
+  final navigator = Navigator.of(context, rootNavigator: true);
+  var closed = false;
+  void closeProgress() {
+    if (closed) return;
+    closed = true;
+    try {
+      navigator.pop();
+    } catch (_) {}
+  }
 
-Future<void> _openRelease(BuildContext context, String url) async {
-  final opened = await launchUrl(
-    Uri.parse(url),
-    mode: LaunchMode.externalApplication,
-  ).catchError((_) => false);
-  if (opened) return;
-  await Clipboard.setData(ClipboardData(text: url));
-  if (context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(tr('无法打开浏览器，链接已复制'))));
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('正在下载更新')),
+      content: ValueListenableBuilder<double>(
+        valueListenable: progress,
+        builder: (context, value, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LinearProgressIndicator(value: value > 0 ? value : null),
+            const SizedBox(height: 12),
+            Text(
+              value > 0
+                  ? tr('已下载 {0}%', ['${(value * 100).toStringAsFixed(0)}'])
+                  : tr('准备下载…'),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  try {
+    final file = await UpdateDownloader.download(
+      url,
+      onProgress: (value) => progress.value = value,
+    );
+    closeProgress();
+    if (!context.mounted) return;
+    try {
+      await UpdateDownloader.open(file);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('安装包已下载：{0}', [file.path]))),
+        );
+      }
+    }
+  } catch (_) {
+    closeProgress();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('下载更新失败，过一会儿再试'))),
+      );
+    }
+  } finally {
+    progress.dispose();
   }
 }
