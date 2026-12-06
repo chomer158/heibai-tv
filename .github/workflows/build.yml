@@ -16,7 +16,7 @@ env:
   MODULE_UPDATE_URL: ${{ vars.MODULE_UPDATE_URL }}
   MODULE_UPDATE_PUBLIC_KEY: ${{ vars.MODULE_UPDATE_PUBLIC_KEY }}
   PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
-  BUNDLED_MODULES: bundled-modules/hongguo,bundled-modules/huangguo-video,bundled-modules/huangguoai,bundled-modules/huangju
+  BUNDLED_MODULES: bundled-modules/hongguo,bundled-modules/heitao,bundled-modules/jinguoduanju,bundled-modules/huangguo-video,bundled-modules/huangguoai,bundled-modules/huangju
   PYTHONUTF8: '1'
   PROJECT_URL: ${{ vars.PROJECT_URL }}
   TELEGRAM_GROUP_URL: ${{ vars.TELEGRAM_GROUP_URL }}
