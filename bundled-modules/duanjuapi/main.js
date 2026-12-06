@@ -128,6 +128,64 @@ function findRow(prefix, sourceId) {
   return rows[0] || null;
 }
 
+// —— 播放线路择优 ——
+// 三家接口的 m3u8 挂在不同 CDN 上，速度差很多。先测当前这条，
+// 慢（1.5 秒内拿不到清单）才去别的接口找同一部剧同一集，挑响应最快的，
+// 这样平时不多花流量，卡的时候才多问两家。
+const FAST_ENOUGH_MS = 1500;
+
+function asPlaylist(url) {
+  if (!/^https?:\/\//i.test(url)) return "";
+  return /\.m3u8(\?|$)/i.test(url) ? url : url.replace(/\/+$/, "") + "/index.m3u8";
+}
+
+function probeMs(url) {
+  if (!url) return -1;
+  const started = Date.now();
+  try {
+    const res = host.fetchText({ url: url, referer: "", userAgent: userAgent, noCache: true, timeoutMs: 2500 });
+    const status = res && typeof res.status === "number" ? res.status : 200;
+    if (status >= 400) return -1;
+    return Date.now() - started;
+  } catch (error) {
+    return -1;
+  }
+}
+
+function altEpisodeUrl(prefix, title, index) {
+  try {
+    const data = fetchJson(apiUrl(prefix, "ac=detail&wd=" + encodeURIComponent(title)));
+    const row = (data.list || [])[0];
+    if (!row) return "";
+    const episodes = episodeList(row.vod_play_url);
+    if (episodes.length === 0) return "";
+    const episode = episodes[index] || episodes[episodes.length - 1];
+    return asPlaylist(String(episode.url || ""));
+  } catch (error) {
+    return "";
+  }
+}
+
+function pickFaster(current, task) {
+  const baseMs = probeMs(current);
+  if (baseMs >= 0 && baseMs < FAST_ENOUGH_MS) return current;
+  const title = String((task.drama && task.drama.name) || "").trim();
+  if (!title) return current;
+  const index = Math.max(0, ((task.chapter && task.chapter.index) || 1) - 1);
+  let best = current;
+  let bestMs = baseMs;
+  ["w", "g", "z"].forEach(function (prefix) {
+    const candidate = altEpisodeUrl(prefix, title, index);
+    if (!candidate || candidate === current) return;
+    const ms = probeMs(candidate);
+    if (ms >= 0 && (bestMs < 0 || ms < bestMs)) {
+      best = candidate;
+      bestMs = ms;
+    }
+  });
+  return best;
+}
+
 module.exports = {
   validCategory(category) {
     return category === "" || idPattern.test(category) || String(category).indexOf("q:") === 0;
@@ -184,6 +242,6 @@ module.exports = {
     if (!/\.m3u8(\?|$)/i.test(url)) {
       url = url.replace(/\/+$/, "") + "/index.m3u8";
     }
-    return host.prepareWebMedia({ url, referer: "" }, channel);
+    return host.prepareWebMedia({ url: pickFaster(url, task), referer: "" }, channel);
   },
 };

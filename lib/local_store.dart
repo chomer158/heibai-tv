@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_language.dart';
+import 'remote_config.dart';
 import 'diary_service.dart';
 import 'download_preferences.dart';
 import 'follow_state.dart';
@@ -577,7 +578,12 @@ class LocalStore extends ChangeNotifier {
     if (locked) return '';
     final value = _userSettings['source'];
     if (sources.any((site) => site.id == value)) return value as String;
-    // 没选过源时默认进红果
+    // 没选过源时：先看远端配置指定的默认源，没有再回红果
+    final remote = RemoteConfig.defaultSource;
+    if (remote != null) {
+      final remoteHit = sources.where((site) => site.id == remote).firstOrNull;
+      if (remoteHit != null) return remoteHit.id;
+    }
     final preferred = sources.where((site) => site.id == 'hongguo').firstOrNull;
     return (preferred ?? sources.firstOrNull)?.id ?? '';
   }

@@ -11,6 +11,7 @@ import '../../download_overview.dart';
 import '../../follow_updater.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../remote_config.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
 import '../explore/source_actions.dart';
@@ -147,7 +148,8 @@ class AppShellState extends State<AppShell> {
       try {
         await offerRestoredModules(context, widget.store);
       } catch (_) {}
-      if (mounted) await runStartupChecks(context, widget.store);
+      await RemoteConfig.load();
+    if (mounted) await runStartupChecks(context, widget.store);
       if (mounted) await showFirstRunGuide(context, widget.store);
     });
   }
