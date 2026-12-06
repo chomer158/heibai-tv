@@ -4,6 +4,9 @@ const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (
 const channel = "黄果短剧";
 const idPattern = /^[1-9][0-9]{0,17}$/;
 
+// 题材分类：这个站没有分类接口，用它的搜索接口按题材词自动归类
+const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
+
 function apiUrl(path) {
   return siteBaseUrl + path;
 }
@@ -95,18 +98,27 @@ function toDrama(row) {
 
 module.exports = {
   validCategory(category) {
-    return category === "" || category === "all";
+    return category === "" || category === "all" || category.indexOf("q:") === 0;
   },
 
   categories() {
-    return [{ id: "all", name: "黄果短剧" }];
+    const list = [{ id: "all", name: "全部" }];
+    for (const genre of GENRES) list.push({ id: "q:" + genre, name: genre });
+    return list;
   },
 
   catalogPage(page, category) {
     page = Math.max(1, Math.min(100000, Math.floor(page) || 1));
-    const json = getJson("/api/videos?page=" + page);
+    const keyword = typeof category === "string" && category.indexOf("q:") === 0 ? category.slice(2) : "";
+    const json = getJson(
+      keyword === ""
+        ? "/api/videos?page=" + page
+        : "/api/search?q=" + encodeURIComponent(keyword) + "&page=" + page
+    );
     const rows = (json.data && json.data.items) || [];
-    const pages = (json.data && json.data.pagination && json.data.pagination.pages) || page;
+    const pages = keyword === ""
+      ? (json.data && json.data.pagination && json.data.pagination.pages) || page
+      : (rows.length >= 20 ? page + 1 : page);
     return { items: rows.map(toDrama), hasMore: pages > page };
   },
 

@@ -17,6 +17,7 @@ const catalog = [
 ];
 
 const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot };
+const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 const idPattern = /^[a-z][0-9]{1,9}$/;
 const itemPattern = /^([a-z])([1-9][0-9]{0,17})$/;
 
@@ -129,14 +130,19 @@ function findRow(prefix, sourceId) {
 
 module.exports = {
   validCategory(category) {
-    return category === "" || idPattern.test(category);
+    return category === "" || idPattern.test(category) || String(category).indexOf("q:") === 0;
   },
 
   categories() {
-    return catalog.slice();
+    const list = catalog.slice();
+    for (const genre of GENRES) list.push({ id: "q:" + genre, name: genre });
+    return list;
   },
 
   catalogPage(page, category) {
+    if (typeof category === "string" && category.indexOf("q:") === 0) {
+      return catalogPage(page, "", category.slice(2), "g");
+    }
     return catalogPage(page, category, "");
   },
 

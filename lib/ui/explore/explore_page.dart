@@ -239,6 +239,7 @@ class ExplorePageState extends State<ExplorePage> {
                   alignment: Alignment.bottomCenter,
                   child: SourceBar(
                     source: source.name,
+                    title: tr('发现'),
                     searchController: _search,
                     recentSearches: widget.store.recentSearches,
                     onForgetSearch: (query) => widget.store

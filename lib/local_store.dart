@@ -574,9 +574,10 @@ class LocalStore extends ChangeNotifier {
   String get source {
     if (locked) return '';
     final value = _userSettings['source'];
-    return sources.any((site) => site.id == value)
-        ? value as String
-        : sources.firstOrNull?.id ?? '';
+    if (sources.any((site) => site.id == value)) return value as String;
+    // 没选过源时默认进红果
+    final preferred = sources.where((site) => site.id == 'hongguo').firstOrNull;
+    return (preferred ?? sources.firstOrNull)?.id ?? '';
   }
 
   DownloadPreferences get downloadPreferences {

@@ -4,6 +4,7 @@ const ageCookie = "";
 const channel = "黄豆爽";
 
 const numericIdPattern = /^[1-9][0-9]{0,17}$/;
+const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 const episodeHrefPattern = /\/index\.php\/vod\/play\/id\/(\d+)\/sid\/(\d+)\/nid\/(\d+)\.html/i;
 const playerRoutePattern = /\/index\.php\/vod\/player\/id\/\d+\/nid\/(\d+)\/sid\/(\d+)\.html/i;
 const episodeCountPattern = /^(\d+)集$/;
@@ -630,13 +631,20 @@ function decryptMediaUrl(raw, encrypt) {
 }
 
 module.exports = {
-  validCategory,
+  validCategory(category) {
+    return category === "" || validCategory(category) || String(category).indexOf("q:") === 0;
+  },
 
   categories() {
-    return [{ id: "", name: "短剧" }];
+    const list = [{ id: "", name: "短剧" }];
+    for (const genre of GENRES) list.push({ id: "q:" + genre, name: genre });
+    return list;
   },
 
   catalogPage(page, category) {
+    if (typeof category === "string" && category.indexOf("q:") === 0) {
+      return fetchCatalogPage(page, "", category.slice(2));
+    }
     return fetchCatalogPage(page, category, "");
   },
 

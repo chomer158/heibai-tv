@@ -19,9 +19,11 @@ class SourceBar extends StatelessWidget {
     this.televisionLeading,
     this.leading = const [],
     this.actions = const [],
+    this.title,
   });
   final List<Widget> leading;
   final String source;
+  final String? title;
   final void Function(BuildContext anchor) onSwitchSource;
   final VoidCallback onOpenSearch;
   final ValueChanged<String> onSearchSubmitted;
@@ -49,11 +51,11 @@ class SourceBar extends StatelessWidget {
     );
     return switch (form) {
       FormFactor.phone || FormFactor.pad => PageHeader(
-        title: source,
+        title: title ?? source,
         actions: [...leading, switcher, search, ...actions],
       ),
       FormFactor.window => PageHeader(
-        title: source,
+        title: title ?? source,
         actions: [
           ...leading,
           switcher,
