@@ -1,0 +1,14 @@
+{
+  "id": "huangdoushuang",
+  "name": "黄豆爽",
+  "version": "1.0.0",
+  "description": "AI 漫剧 · 真人短剧 · 在线播放",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": ["hdshuang.space", "www.hdshuang.space"],
+  "capabilities": ["search"],
+  "aliases": ["hdshuang.space", "www.hdshuang.space"],
+  "baseUrl": "https://hdshuang.space",
+  "allowEmptyCatalog": true
+}
