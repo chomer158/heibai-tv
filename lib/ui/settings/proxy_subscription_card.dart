@@ -170,7 +170,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
     final settings = _settings;
     final canEdit = settings != null && !widget.editor.saving && !_starting;
     final expire = subscription.expireAt;
-    final supported = ProxyCore.supported;
+    final supported = ProxyCore.instance.supported;
     return SettingsCard(
       children: [
         Padding(
