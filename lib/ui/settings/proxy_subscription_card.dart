@@ -1,10 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app_language.dart';
 import '../../local_store.dart';
+import '../../proxy_core.dart';
 import '../../proxy_subscription.dart';
 import '../../resource_settings.dart';
 import '../../resource_settings_editor.dart';
@@ -28,11 +26,15 @@ class ProxySubscriptionCard extends StatefulWidget {
 class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
   final _subscription = ProxySubscriptionStore();
   final _link = TextEditingController();
-  final _port = TextEditingController(text: '7890');
-  bool _testing = false;
-  String? _testResult;
+  bool _starting = false;
+  String? _message;
 
   ResourceSettings? get _settings => widget.editor.settings;
+
+  int get _preferredPort {
+    final port = _subscription.value.port;
+    return port >= 17890 && port < 17940 ? port : 0;
+  }
 
   @override
   void initState() {
@@ -41,14 +43,16 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
     _subscription.load().then((_) {
       if (!mounted) return;
       _link.text = _subscription.value.url;
-      _port.text = '${_subscription.value.port}';
-      if (_subscription.value.url.isNotEmpty) {
+      final value = _subscription.value;
+      if (value.url.isNotEmpty) {
         final age =
-            DateTime.now().millisecondsSinceEpoch -
-            _subscription.value.updatedAt;
+            DateTime.now().millisecondsSinceEpoch - value.updatedAt;
         if (age > const Duration(hours: 6).inMilliseconds) {
           _subscription.refresh();
         }
+      }
+      if (value.enabled && value.config.isNotEmpty) {
+        _restore();
       }
     });
   }
@@ -62,100 +66,97 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
     _subscription.removeListener(_changed);
     _subscription.dispose();
     _link.dispose();
-    _port.dispose();
     super.dispose();
   }
 
-  int get _portValue => int.tryParse(_port.text.trim()) ?? 7890;
+  Future<void> _restore() async {
+    try {
+      final port = await ProxyCore.instance.start(
+        _subscription.value.config,
+        preferredPort: _preferredPort,
+      );
+      await _subscription.save(_subscription.value.copyWith(port: port));
+      if (mounted) {
+        setState(
+          () => _message = tr('内核运行中 · 127.0.0.1:{0}', [port]),
+        );
+      }
+    } catch (failure) {
+      if (mounted) setState(() => _message = '$failure');
+    }
+  }
 
   Future<void> _import() async {
     final link = _link.text.trim();
     if (link.isEmpty) return;
+    setState(() => _message = null);
     await _subscription.save(
-      _subscription.value.copyWith(
-        url: link,
-        port: _portValue,
-        error: '',
-      ),
+      _subscription.value.copyWith(url: link, error: ''),
     );
     await _subscription.refresh();
+    if (!mounted) return;
+    if (_subscription.value.enabled && _subscription.value.config.isNotEmpty) {
+      await _restore();
+    }
   }
 
   Future<void> _refresh() async {
     if (_subscription.value.url.isEmpty) return;
-    await _subscription.save(
-      _subscription.value.copyWith(port: _portValue),
-    );
     await _subscription.refresh();
-  }
-
-  Future<void> _savePort() async {
-    if (_subscription.value.port == _portValue) return;
-    await _subscription.save(_subscription.value.copyWith(port: _portValue));
-    if (_subscription.value.enabled) {
-      final settings = _settings;
-      if (settings != null) await _applyProxy(settings, _portValue);
-    }
   }
 
   Future<void> _toggle(bool enabled) async {
     final settings = _settings;
-    if (settings == null) return;
-    await _subscription.save(
-      _subscription.value.copyWith(enabled: enabled, port: _portValue),
-    );
+    if (settings == null || _starting) return;
+    final value = _subscription.value;
     if (enabled) {
-      await _applyProxy(settings, _portValue);
-      await _test();
-    } else {
-      await widget.editor.save(
-        settings.copyWith(proxyMode: 'auto', proxyUrl: ''),
-      );
-    }
-  }
-
-  Future<void> _applyProxy(ResourceSettings settings, int port) =>
-      widget.editor.save(
-        settings.copyWith(
-          proxyMode: 'manual',
-          proxyUrl: 'http://127.0.0.1:$port',
-        ),
-      );
-
-  Future<void> _test() async {
-    final port = _portValue;
-    setState(() {
-      _testing = true;
-      _testResult = null;
-    });
-    Socket? socket;
-    try {
-      socket = await Socket.connect(
-        '127.0.0.1',
-        port,
-        timeout: const Duration(seconds: 2),
-      );
-      if (mounted) setState(() => _testResult = tr('端口连通，可以用了'));
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _testResult = tr(
-            '连不上 127.0.0.1:{0}，先在本机打开 Clash / Mihomo',
-            [port],
+      if (value.config.isEmpty) {
+        setState(() => _message = tr('先导入订阅，再打开开关'));
+        return;
+      }
+      setState(() {
+        _starting = true;
+        _message = tr('正在启动内核…');
+      });
+      try {
+        final port = await ProxyCore.instance.start(
+          value.config,
+          preferredPort: _preferredPort,
+        );
+        await widget.editor.save(
+          settings.copyWith(
+            proxyMode: 'manual',
+            proxyUrl: 'http://127.0.0.1:$port',
           ),
         );
+        await _subscription.save(
+          value.copyWith(enabled: true, port: port),
+        );
+        if (mounted) {
+          setState(
+            () => _message = tr('内核运行中 · 127.0.0.1:{0}', [port]),
+          );
+        }
+      } catch (failure) {
+        await _subscription.save(value.copyWith(enabled: false));
+        if (mounted) setState(() => _message = '$failure');
+      } finally {
+        if (mounted) setState(() => _starting = false);
       }
-    } finally {
-      socket?.destroy();
-      if (mounted) setState(() => _testing = false);
+      return;
     }
+    await ProxyCore.instance.stop();
+    await widget.editor.save(
+      settings.copyWith(proxyMode: 'auto', proxyUrl: ''),
+    );
+    await _subscription.save(value.copyWith(enabled: false));
+    if (mounted) setState(() => _message = tr('已关闭，只影响本 App'));
   }
 
   String _updatedLabel(int millis) {
     if (millis <= 0) return '';
     final time = DateTime.fromMillisecondsSinceEpoch(millis);
-    final now = DateTime.now();
-    final diff = now.difference(time);
+    final diff = DateTime.now().difference(time);
     if (diff.inMinutes < 1) return tr('刚刚更新');
     if (diff.inHours < 1) return tr('{0} 分钟前更新', [diff.inMinutes]);
     if (diff.inDays < 1) return tr('{0} 小时前更新', [diff.inHours]);
@@ -167,8 +168,9 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
     final colors = Theme.of(context).colorScheme;
     final subscription = _subscription.value;
     final settings = _settings;
-    final canEdit = settings != null && !widget.editor.saving;
+    final canEdit = settings != null && !widget.editor.saving && !_starting;
     final expire = subscription.expireAt;
+    final supported = ProxyCore.supported;
     return SettingsCard(
       children: [
         Padding(
@@ -206,7 +208,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            tr('把机场的 Clash / Mihomo 订阅链接粘进来，App 会记住它、显示流量。开启后只让黑白短剧库走代理，系统和其他应用不受影响。'),
+            tr('App 自带 Mihomo 内核：粘订阅链接就能直接用，不用另装 Clash。开关只让黑白短剧库走代理，系统和其他应用不受影响。'),
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
@@ -237,38 +239,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              SizedBox(
-                width: 120,
-                child: TextField(
-                  controller: _port,
-                  enabled: canEdit,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: InputDecoration(
-                    labelText: tr('本地端口'),
-                    hintText: '7890',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onSubmitted: (_) => _savePort(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FocusRing(
-                radius: 20,
-                child: TextButton(
-                  onPressed: canEdit ? _test : null,
-                  child: Text(_testing ? tr('检测中…') : tr('检测端口')),
-                ),
-              ),
               const Spacer(),
               FocusRing(
                 radius: 20,
@@ -335,7 +306,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
-                ] else if (subscription.url.isNotEmpty)
+                ] else
                   Text(
                     tr('这个订阅没有返回流量信息'),
                     style: TextStyle(
@@ -368,23 +339,23 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
               style: TextStyle(fontSize: 12.5, color: colors.error),
             ),
           ),
-        if (_testResult != null)
+        if (_message != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Text(
-              _testResult!,
+              _message!,
               style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
             ),
           ),
         SwitchTile(
           title: tr('只给黑白短剧库开代理'),
-          subtitle: subscription.enabled
-              ? tr('已开启，走 127.0.0.1:{0}；系统和其他应用不受影响', [_portValue])
-              : tr('只影响本 App，需要本机 Clash / Mihomo 在 127.0.0.1:{0} 监听', [
-                  _portValue,
-                ]),
+          subtitle: !supported
+              ? tr('这个平台暂不支持内置内核，可以先用外部代理地址')
+              : subscription.enabled
+              ? tr('已开启，App 流量走 127.0.0.1:{0}', [subscription.port])
+              : tr('打开后内置内核启动，只影响本 App'),
           value: subscription.enabled && settings != null,
-          onChanged: canEdit ? _toggle : null,
+          onChanged: canEdit && supported ? _toggle : null,
         ),
       ],
     );

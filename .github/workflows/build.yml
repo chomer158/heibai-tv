@@ -108,6 +108,15 @@ jobs:
           packages: "platforms;android-36"
           accept-android-sdk-licenses: true
       - run: sdkmanager 'ndk;28.2.13676358'
+      - name: 下载内置 Mihomo 内核
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/mihomo.gz" \
+            https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-android-arm64-v8-v1.19.34.gz
+          gunzip -c "$RUNNER_TEMP/mihomo.gz" > android/app/src/main/jniLibs/arm64-v8a/libmihomo.so
+          chmod +x android/app/src/main/jniLibs/arm64-v8a/libmihomo.so
+          ls -l android/app/src/main/jniLibs/arm64-v8a/libmihomo.so
       - name: Configure Android signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}

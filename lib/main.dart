@@ -20,6 +20,7 @@ import 'mini_edge_snap.dart';
 import 'picture_in_picture.dart';
 import 'playback_session.dart';
 import 'portable_data.dart';
+import 'proxy_core.dart';
 import 'ui/app.dart';
 import 'ui/theme/app_theme.dart';
 import 'window_frame.dart';
@@ -161,6 +162,7 @@ class _AppBootstrapState extends State<AppBootstrap>
         store = local;
         repository.access = local;
       });
+      unawaited(ensureProxyCoreFromSubscription());
     } catch (failure) {
       if (mounted) setState(() => error = failure);
     }

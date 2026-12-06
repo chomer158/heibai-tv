@@ -20,6 +20,7 @@ class ProxySubscription {
     this.nodes = 0,
     this.updatedAt = 0,
     this.error = '',
+    this.config = '',
   });
 
   final String url;
@@ -33,6 +34,7 @@ class ProxySubscription {
   final int nodes;
   final int updatedAt;
   final String error;
+  final String config;
 
   int get used => upload + download;
   int get remaining => total <= 0 ? 0 : (total - used).clamp(0, total);
@@ -53,6 +55,7 @@ class ProxySubscription {
     int? nodes,
     int? updatedAt,
     String? error,
+    String? config,
   }) => ProxySubscription(
     url: url ?? this.url,
     enabled: enabled ?? this.enabled,
@@ -65,6 +68,7 @@ class ProxySubscription {
     nodes: nodes ?? this.nodes,
     updatedAt: updatedAt ?? this.updatedAt,
     error: error ?? this.error,
+    config: config ?? this.config,
   );
 
   Map<String, dynamic> toJson() => {
@@ -79,6 +83,7 @@ class ProxySubscription {
     'nodes': nodes,
     'updatedAt': updatedAt,
     'error': error,
+    'config': config,
   };
 
   factory ProxySubscription.fromJson(Map<String, dynamic> json) =>
@@ -94,6 +99,7 @@ class ProxySubscription {
         nodes: json['nodes'] is int ? json['nodes'] as int : 0,
         updatedAt: json['updatedAt'] is int ? json['updatedAt'] as int : 0,
         error: json['error'] as String? ?? '',
+        config: json['config'] as String? ?? '',
       );
 }
 
@@ -156,6 +162,7 @@ class ProxySubscriptionStore extends ChangeNotifier {
         nodes: info.nodes,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
         error: '',
+        config: info.config,
       );
       await save(next);
     } catch (failure) {
@@ -206,6 +213,7 @@ Future<ProxySubscription> fetchProxySubscription(String rawUrl) async {
       total: parsed.$3,
       expire: parsed.$4,
       nodes: _countNodes(body),
+      config: body,
     );
   } on SocketException catch (error) {
     throw StateError(tr('连不上订阅地址：{0}', [error.message]));

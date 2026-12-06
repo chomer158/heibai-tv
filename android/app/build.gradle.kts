@@ -72,6 +72,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols.add("**/libmihomo.so")
         }
     }
 }
