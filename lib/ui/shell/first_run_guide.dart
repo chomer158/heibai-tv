@@ -30,7 +30,7 @@ Future<void> showFirstRunGuide(BuildContext context, LocalStore store) async {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    tr('欢迎使用黑白影视'),
+                    tr('欢迎使用黑白短剧库'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
