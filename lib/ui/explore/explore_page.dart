@@ -185,15 +185,13 @@ class ExplorePageState extends State<ExplorePage> {
                 Expanded(
                   child: SourceSite.values.isEmpty
                       ? StatusView(
-                          title: tr('还没有安装站源'),
-                          message: widget.store.profile.admin
-                              ? tr('站源以模块的形式提供，请在 我的 › 模块 安装。')
-                              : tr('请联系管理员安装站源模块。'),
+                          title: tr('还没有可用的来源'),
+                          message: tr('稍等一下再打开看看，或者到「我的 › 设置」里换个来源。'),
                           icon: Icons.extension_off_rounded,
                         )
                       : StatusView(
-                          title: tr('暂无可用站源'),
-                          message: tr('请在 我的 › 模块 中开启站源，或联系管理员开放权限。'),
+                          title: tr('这个来源暂时连不上'),
+                          message: tr('换一个来源试试：点右上角的圆形按钮就能选。'),
                           icon: Icons.public_off_rounded,
                         ),
                 ),

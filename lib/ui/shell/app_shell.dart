@@ -14,6 +14,7 @@ import '../../models.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
 import '../explore/source_actions.dart';
+import 'first_run_guide.dart';
 import '../follow/follow_page.dart';
 import '../history/history_page.dart';
 import '../mine/mine_page.dart';
@@ -147,6 +148,7 @@ class AppShellState extends State<AppShell> {
         await offerRestoredModules(context, widget.store);
       } catch (_) {}
       if (mounted) await runStartupChecks(context, widget.store);
+      if (mounted) await showFirstRunGuide(context, widget.store);
     });
   }
 
