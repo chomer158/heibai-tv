@@ -88,7 +88,7 @@ class _UnlockPageState extends State<UnlockPage> {
                             ProfileTile(
                               key: ValueKey('profile-${profile.id}'),
                               profile: profile,
-                              subtitle: profile.admin ? tr('管理员') : tr('普通用户'),
+                              subtitle: profile.admin ? tr('主账号') : tr('普通用户'),
                               autofocus: index == 0,
                               onTap: () =>
                                   switchToProfile(context, store, profile),
