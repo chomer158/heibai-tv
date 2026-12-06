@@ -749,7 +749,7 @@ class _AccountsCard extends StatelessWidget {
             leading: _Avatar(name: name, seed: profile.id, size: 40),
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-              tr('本机用户 · {0}', [profile.admin ? tr('主账号') : tr('观众')]),
+              tr('本机用户'),
             ),
             trailing: FocusRing(
               radius: 20,
