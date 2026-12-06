@@ -1432,7 +1432,7 @@ class LocalStore extends ChangeNotifier {
     }
     if (targetId != 'default' &&
         !_profiles.firstWhere((profile) => profile.admin).protected) {
-      throw StateError(tr('请先为管理员设置密码，再创建或修改其他用户'));
+      throw StateError(tr('请先为主账号设置密码，再创建或修改其他用户'));
     }
     if (old == null && _profiles.length >= 20) {
       throw StateError(tr('最多支持 20 个本地用户'));
@@ -1441,7 +1441,7 @@ class LocalStore extends ChangeNotifier {
     if (pin != null) {
       if (pin.isEmpty) {
         if (targetId == 'default' && _profiles.length > 1) {
-          throw StateError(tr('存在其他用户时不能取消管理员密码'));
+          throw StateError(tr('存在其他用户时不能取消主账号密码'));
         }
         salt = '';
         hash = '';
@@ -1483,7 +1483,7 @@ class LocalStore extends ChangeNotifier {
   });
   Future<void> deleteProfile(String id) => _queue(() async {
     _requireAdmin();
-    if (id == 'default') throw StateError(tr('不能删除管理员'));
+    if (id == 'default') throw StateError(tr('不能删除主账号'));
     final profiles = _profiles.where((profile) => profile.id != id).toList();
     await _saveUsers(profiles, _current, _forceLogin);
     _profiles = profiles;
