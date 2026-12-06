@@ -63,7 +63,7 @@ enum SettingsGroup {
 
 typedef OpenSubpage = void Function(String title, WidgetBuilder body);
 
-String get adminOnly => tr('需要管理员');
+String get adminOnly => tr('需要主账号');
 String get _noDownload => tr('当前用户没有下载权限');
 Map<String, String> get _proxyModes => {
   'auto': tr('自动'),
