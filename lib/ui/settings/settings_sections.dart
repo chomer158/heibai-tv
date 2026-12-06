@@ -54,6 +54,21 @@ enum SettingsGroup {
   String get label => tr(_label);
   final IconData icon;
 
+  String get description => tr(switch (this) {
+    appearance => '主题、颜色、字体和显示方式',
+    playback => '清晰度、倍速、内核和手势',
+    bindings => '老板键、播放器键位和鼠标控制',
+    danmaku => '弹幕开关、样式和屏蔽词',
+    slacking => '老板键和小窗贴边隐藏',
+    download => '默认画质、并发数量和自动导出',
+    storage => '下载目录、缓存和本地数据',
+    backup => 'WebDAV 云同步、导出和恢复',
+    proxy => '连接方式、代理地址和订阅',
+    users => '本机用户、权限和登录方式',
+    about => '版本信息、开源声明和链接',
+    diagnostics => '播放调试日记',
+  });
+
   bool visibleFor({required bool television}) => switch (this) {
     bindings => desktopPlatform && !television,
     slacking => Platform.isWindows || Platform.isMacOS,

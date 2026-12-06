@@ -265,6 +265,8 @@ class _SettingsPageState extends State<SettingsPage> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            _SettingsAccountCard(store: widget.store),
+            const SizedBox(height: 16),
             GroupCard(
               children: [
                 for (final group in visibleSettingsGroups)
@@ -375,6 +377,11 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
+        if (!television)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 0),
+            child: _SettingsAccountCard(store: widget.store),
+          ),
         Expanded(
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(
@@ -400,6 +407,7 @@ class _SettingsPageState extends State<SettingsPage> {
           child: SettingsGroupItem(
             key: ValueKey('settings-${group.name}'),
             label: group.label,
+            icon: group.icon,
             selected: group == _group,
             focusNode: _groupFocus[group.index],
             autofocus: television && group == _group,
@@ -437,7 +445,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: ValueKey(_group),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _DetailHeader(title: _group.label, top: top, right: right),
+                  _DetailHeader(
+                    title: _group.label,
+                    subtitle: _group.description,
+                    top: top,
+                    right: right,
+                  ),
                   Expanded(child: content),
                 ],
               ),
@@ -524,9 +537,11 @@ class _DetailHeader extends StatelessWidget {
     required this.title,
     required this.top,
     required this.right,
+    this.subtitle,
     this.onBack,
   });
   final String title;
+  final String? subtitle;
   final double top;
   final double right;
   final VoidCallback? onBack;
@@ -534,33 +549,188 @@ class _DetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(onBack == null ? 24 : 16, top, right, 0),
-    child: SizedBox(
-      height: 48,
-      child: Row(
-        spacing: 4,
-        children: [
-          if (onBack != null)
-            BarButton(
-              icon: Icons.arrow_back_rounded,
-              tooltip: tr('返回'),
-              onPressed: onBack,
-            ),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 48,
+          child: Row(
+            spacing: 4,
+            children: [
+              if (onBack != null)
+                BarButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: tr('返回'),
+                  onPressed: onBack,
                 ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (subtitle != null)
+          Padding(
+            padding: EdgeInsets.only(
+              left: onBack == null ? 0 : 52,
+              bottom: 2,
+            ),
+            child: Text(
+              subtitle!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.4,
               ),
             ),
           ),
-        ],
-      ),
+      ],
     ),
   );
+}
+
+class _SettingsAccountCard extends StatelessWidget {
+  const _SettingsAccountCard({required this.store});
+  final LocalStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final profile = store.profile;
+    final name = profile.name.trim().isEmpty
+        ? tr('黑白观众')
+        : profile.name.trim();
+    final role = profile.admin ? tr('主账号') : tr('观众');
+    final subtitle = profile.bio.trim().isEmpty
+        ? (profile.admin ? tr('全部功能可用') : tr('本机观众账号'))
+        : profile.bio.trim();
+    return Material(
+      color: colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openUsers(context, store),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            spacing: 12,
+            children: [
+              _SettingsAvatar(name: name, seed: profile.id),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            role,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.unfold_more_rounded,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsAvatar extends StatelessWidget {
+  const _SettingsAvatar({required this.name, required this.seed});
+  final String name;
+  final String seed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final index = seed.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % 4;
+    final pairs = [
+      [colors.primary, colors.tertiary],
+      [colors.tertiary, colors.secondary],
+      [colors.secondary, colors.primary],
+      [colors.primary, colors.secondary],
+    ];
+    final initial = name.isEmpty
+        ? '黑'
+        : String.fromCharCode(name.runes.first);
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: pairs[index],
+        ),
+      ),
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 }

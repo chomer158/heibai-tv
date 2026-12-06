@@ -183,6 +183,7 @@ class SettingsGroupItem extends StatelessWidget {
     required this.autofocus,
     required this.onTap,
     required this.onFocus,
+    this.icon,
   });
   final String label;
   final bool selected;
@@ -190,6 +191,7 @@ class SettingsGroupItem extends StatelessWidget {
   final bool autofocus;
   final VoidCallback onTap;
   final VoidCallback? onFocus;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -213,9 +215,28 @@ class SettingsGroupItem extends StatelessWidget {
         },
         child: Container(
           height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.centerLeft,
-          child: Text(label),
+          child: Row(
+            spacing: 12,
+            children: [
+              if (icon != null)
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
