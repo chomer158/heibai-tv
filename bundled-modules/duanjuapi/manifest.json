@@ -6,7 +6,7 @@
   "runtime": "js",
   "api": 1,
   "adult": true,
-  "hosts": ["api.wujinapi.me", "api.guangsuapi.com"],
+  "hosts": ["api.wujinapi.me", "api.guangsuapi.com", "360zy.com"],
   "capabilities": ["search"],
   "aliases": ["duanjuapi"],
   "baseUrl": "https://api.wujinapi.me",

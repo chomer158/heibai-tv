@@ -1,6 +1,7 @@
 // 短剧合集：直接对接 MacCMS 采集接口（provide/vod），拿到的就是 m3u8
 const primaryRoot = "https://api.wujinapi.me";
 const backupRoot = "https://api.guangsuapi.com";
+const thirdRoot = "https://360zy.com";
 const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 const channel = "短剧合集";
 const pageSize = 36;
@@ -12,9 +13,10 @@ const catalog = [
   { id: "w63", name: "漫剧" },
   { id: "g51", name: "擦边短剧B" },
   { id: "g52", name: "AI漫剧B" },
+  { id: "z46", name: "爽文短剧" },
 ];
 
-const apiRoots = { w: primaryRoot, g: backupRoot };
+const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot };
 const idPattern = /^[a-z][0-9]{1,9}$/;
 const itemPattern = /^([a-z])([1-9][0-9]{0,17})$/;
 
