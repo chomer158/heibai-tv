@@ -105,4 +105,20 @@ class DramaSocial {
     if (error is String && error.isNotEmpty) return error;
     return '没发出去，再试一次';
   }
+
+  /// 启动/行为上报，后台的「启动、设备、版本」统计靠它。
+  /// 只在用户开着「匿名使用统计」时调用。
+  static Future<void> reportLaunch({
+    String? version,
+    String kind = 'launch',
+  }) async {
+    await _call(
+      '/event',
+      method: 'POST',
+      body: <String, dynamic>{
+        if (version != null && version.isNotEmpty) 'version': version,
+        'kind': kind,
+      },
+    );
+  }
 }

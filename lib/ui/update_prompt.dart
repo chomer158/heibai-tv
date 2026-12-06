@@ -7,10 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_language.dart';
 import '../app_update.dart';
 import '../core_bridge.dart';
+import '../drama_social.dart';
 import '../local_store.dart';
 import 'app_scope.dart';
 import 'modules/module_update_prompt.dart';
-import 'widgets/focus_ring.dart';
 
 var _backgroundStarted = false;
 var _checked = false;
@@ -26,11 +26,13 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   final repository = AppScope.of(context).repository;
   unawaited(repository.updateBundledModules().catchError((_) => false));
   if (store.shareUsage) {
-    unawaited(
-      currentAppVersion()
-          .then((current) => repository.reportUsage(current))
-          .catchError((_) {}),
-    );
+    unawaited(() async {
+      try {
+        final current = await currentAppVersion();
+        await repository.reportUsage(current);
+        await DramaSocial.reportLaunch(version: current);
+      } catch (_) {}
+    }());
   }
 }
 
@@ -127,44 +129,192 @@ Future<_UpdateChoice?> _askUpdate(
   AppUpdate update, {
   required bool manual,
 }) {
-  final hasDirect = update.downloadUrl.isNotEmpty;
   return showDialog<_UpdateChoice>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(tr('发现新版本 {0}', [update.version])),
-      content: Text(
-        manual
-            ? tr('当前版本 {0}。', [current])
-            : tr('当前版本 {0}。选「不再提醒」后可在设置 › 关于中重新打开检查更新。', [current]),
-      ),
-      actions: [
-        for (final (choice, label) in [
-          if (!manual) (_UpdateChoice.mute, tr('不再提醒')),
-          if (!manual) (_UpdateChoice.skip, tr('忽略此版本')),
-          (_UpdateChoice.dismiss, tr('忽略')),
-          if (hasDirect) (_UpdateChoice.download, tr('GitHub 发布页')),
-        ])
-          FocusRing(
-            radius: 20,
-            child: TextButton(
-              onPressed: () => Navigator.pop(dialogContext, choice),
-              child: Text(label),
-            ),
-          ),
-        FocusRing(
-          radius: 20,
-          child: FilledButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              hasDirect ? _UpdateChoice.mirrorDownload : _UpdateChoice.download,
-            ),
-            child: Text(hasDirect ? tr('加速下载') : tr('更新')),
-          ),
-        ),
-      ],
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    builder: (dialogContext) => _UpdateDialog(
+      current: current,
+      update: update,
+      manual: manual,
     ),
   );
+}
+
+class _UpdateDialog extends StatelessWidget {
+  const _UpdateDialog({
+    required this.current,
+    required this.update,
+    required this.manual,
+  });
+  final String current;
+  final AppUpdate update;
+  final bool manual;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final hasDirect = update.downloadUrl.isNotEmpty;
+    final smallMuted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+      height: 1.4,
+    );
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.primaryContainer,
+                    ),
+                    child: Icon(
+                      Icons.system_update_alt_rounded,
+                      size: 22,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('发现新版本'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(tr('新版本 {0}', [update.version]), style: smallMuted),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('当前版本'), style: smallMuted),
+                          const SizedBox(height: 2),
+                          Text(
+                            current,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(tr('新版本'), style: smallMuted),
+                          const SizedBox(height: 2),
+                          Text(
+                            update.version,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!manual) ...[
+                const SizedBox(height: 14),
+                Text(
+                  tr('选「不再提醒」后，可在 设置 › 关于 里重新打开检查更新。'),
+                  style: smallMuted,
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  autofocus: true,
+                  onPressed: () => Navigator.pop(
+                    context,
+                    hasDirect ? _UpdateChoice.mirrorDownload : _UpdateChoice.download,
+                  ),
+                  child: Text(hasDirect ? tr('立即更新') : tr('打开更新页')),
+                ),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 44,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context, _UpdateChoice.dismiss),
+                  child: Text(tr('稍后再说')),
+                ),
+              ),
+              if (!manual) ...[
+                Divider(
+                  height: 20,
+                  color: colors.outlineVariant.withValues(alpha: 0.5),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: () => Navigator.pop(context, _UpdateChoice.skip),
+                      child: Text(tr('忽略此版本')),
+                    ),
+                    Text('·', style: smallMuted),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: () => Navigator.pop(context, _UpdateChoice.mute),
+                      child: Text(tr('不再提醒')),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _openMirrorDownload(BuildContext context, AppUpdate update) async {
