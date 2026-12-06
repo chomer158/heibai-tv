@@ -12,6 +12,7 @@ import '../../playback_preferences.dart';
 import '../../playback_session.dart';
 import '../../source_account.dart';
 import '../app_scope.dart';
+import '../explore/source_actions.dart';
 import '../settings/source_account_view.dart';
 import '../theme/motion.dart';
 import '../widgets/contained_slider.dart';
@@ -1410,7 +1411,25 @@ class PlaybackFailure extends StatelessWidget {
                       onPressed: session.switchOnline,
                       child: Text(tr('改为在线播放')),
                     ),
+                  TextButton(
+                    onPressed: () =>
+                        pickSource(context, AppScope.of(context).store),
+                    child: Text(tr('换个来源')),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Text(
+                  tr('这条来源可能自己挂了。换一个来源，再到「发现」里重新点开这部剧就行。'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .6),
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
               ),
             ],
           ),
