@@ -205,27 +205,53 @@ class ExplorePageState extends State<ExplorePage> {
         FormFactor.pad || FormFactor.window => 24.0,
         FormFactor.television => televisionInset,
       };
-      final tabs = ListenableBuilder(
-        listenable: Listenable.merge([
-          contentTranslation.active,
-          contentTranslation.revision,
-        ]),
-        builder: (context, _) => Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: form == FormFactor.phone ? 0 : inset,
+      // 分类分两层：上面一行是站源自己的分类，下面一行小胶囊是题材。
+      // 题材不再和站源分类挤在同一根横条里。
+      final genreTabs = [
+        for (final tab in explore.tabs)
+          if (tab.id.startsWith('q:')) tab,
+      ];
+      final mainTabs = [
+        for (final tab in explore.tabs)
+          if (!tab.id.startsWith('q:')) tab,
+      ];
+      final onGenre = explore.tab.id.startsWith('q:');
+      final tabs = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              contentTranslation.active,
+              contentTranslation.revision,
+            ]),
+            builder: (context, _) => Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: form == FormFactor.phone ? 0 : inset,
+              ),
+              child: CategoryTabs<String>(
+                key: _tabsKey,
+                options: [
+                  for (final tab in mainTabs)
+                    ChoiceOption(tab.id, _tabLabel(tab)),
+                ],
+                selected: onGenre
+                    ? (mainTabs.isEmpty ? '' : mainTabs.first.id)
+                    : explore.tab.id,
+                pager: _paged ? _pagerFor(explore) : null,
+                onSelected: _selectTab,
+                onShowAll: _pickCategory,
+              ),
+            ),
           ),
-          child: CategoryTabs<String>(
-            key: _tabsKey,
-            options: [
-              for (final tab in explore.tabs)
-                ChoiceOption(tab.id, _tabLabel(tab)),
-            ],
-            selected: explore.tab.id,
-            pager: _paged ? _pagerFor(explore) : null,
-            onSelected: _selectTab,
-            onShowAll: _pickCategory,
-          ),
-        ),
+          if (genreTabs.isNotEmpty)
+            _GenreRow(
+              tabs: genreTabs,
+              selectedId: onGenre ? explore.tab.id : '',
+              onSelected: _selectTab,
+              inset: form == FormFactor.phone ? 12 : inset,
+            ),
+        ],
       );
       return Scaffold(
         body: SafeArea(
@@ -650,4 +676,61 @@ class _CategoryPageState extends State<_CategoryPage> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, this);
+}
+
+/// 题材小胶囊：单独一行、横向滚动，和上面的站源分类分开。
+class _GenreRow extends StatelessWidget {
+  const _GenreRow({
+    required this.tabs,
+    required this.selectedId,
+    required this.onSelected,
+    required this.inset,
+  });
+  final List<CatalogCategory> tabs;
+  final String selectedId;
+  final ValueChanged<String> onSelected;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.fromLTRB(inset, 8, inset, 6),
+        itemCount: tabs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final tab = tabs[index];
+          final selected = tab.id == selectedId;
+          return GestureDetector(
+            onTap: () => onSelected(tab.id),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected
+                    ? scheme.primary.withValues(alpha: 0.18)
+                    : scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected ? scheme.primary : Colors.transparent,
+                ),
+              ),
+              child: Text(
+                tab.name,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
