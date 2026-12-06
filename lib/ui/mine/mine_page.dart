@@ -11,7 +11,6 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
-import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../settings/settings_page.dart';
 import '../widgets/drama_tile.dart';
@@ -67,9 +66,6 @@ class MinePage extends StatelessWidget {
   Widget _userCard(BuildContext context) =>
       _UserCard(store: store, onTap: () => openUsers(context, store));
 
-  void _openModules(BuildContext context) =>
-      openPage<void>(context, (_) => ModulesPage(store: store));
-
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
 
@@ -82,12 +78,6 @@ class MinePage extends StatelessWidget {
           icon: Icons.download_rounded,
           title: tr('下载'),
           onTap: () => _openDownloads(context),
-        ),
-      if (store.profile.admin)
-        _Entry(
-          icon: Icons.extension_outlined,
-          title: tr('模块'),
-          onTap: () => _openModules(context),
         ),
       _Entry(
         icon: Icons.settings_outlined,
@@ -306,15 +296,6 @@ class MinePage extends StatelessWidget {
                         onTap: () => openUsers(context, store),
                       ),
                     ),
-                    if (store.profile.admin)
-                      Expanded(
-                        child: _TelevisionEntry(
-                          icon: Icons.extension_outlined,
-                          title: tr('模块'),
-                          subtitle: tr('安装与管理站源模块'),
-                          onTap: () => _openModules(context),
-                        ),
-                      ),
                     Expanded(
                       child: _TelevisionEntry(
                         icon: Icons.settings_outlined,
