@@ -417,6 +417,14 @@ function parseCards(document, pageUrl) {
 }
 
 function pageCount(document, pageUrl, category, query, page) {
+  // 这个站的页码链接是模板占位（/page/PAGELINK.html），只能从「共X部 / 当前/共 M 页」里读总页数
+  const counter = htmlText(document).match(/(\d+)\s*\/\s*(\d+)\s*页/);
+  if (counter) {
+    const total = parseInteger(counter[2]);
+    if (total >= page && total < 100000) {
+      return total;
+    }
+  }
   let pages = page;
   for (const anchor of htmlNodes(document, tagged("a"))) {
     const href = htmlAttr(anchor, "href");
