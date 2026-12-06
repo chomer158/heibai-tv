@@ -329,7 +329,7 @@ class _UserEditorState extends State<UserEditor> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              tr('管理员可以访问全部站源和功能。存在其他用户时不能取消管理员密码。'),
+              tr('主账号可以访问全部站源和功能。存在其他用户时不能取消主账号密码。'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.6,
