@@ -16,7 +16,8 @@ ENVIRONMENT_DEFINES = [
 
 class AppBuild:
     slug = 'guoapp'
-    display_name = '黑白影视'
+    package_slug = '短剧库'
+    display_name = '黑白短剧库'
 
     @property
     def bundle_identifier(self):

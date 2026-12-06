@@ -147,7 +147,7 @@ def package_macos(application):
     plist_path.write_bytes(plistlib.dumps(info))
     sign_macos_application(staged, options.identity)
     verify_macos_application(staged)
-    target = output / f'{app.slug}-{package_version}-macos-universal.dmg'
+    target = output / f'{app.package_slug}-{package_version}-macos-universal.dmg'
     if target.exists():
         target.unlink()
     build_macos_dmg(display, staging, staged, target)
@@ -194,7 +194,7 @@ def find_inno_compiler():
 
 
 def package_windows_installer(bundle, bundle_executable):
-    base_name = f'{app.slug}-{package_version}-windows-x64-setup'
+    base_name = f'{app.package_slug}-{package_version}-windows-x64-setup'
     run([find_inno_compiler(), '/Q',
          f'/DAppId={app.bundle_identifier}',
          f'/DAppName={app.display_name}',
@@ -482,7 +482,7 @@ def package_linux(bundle):
         f'exec "$HERE/usr/bin/{app.slug}" "$@"',
     ]) + '\n', encoding='utf-8')
     apprun.chmod(0o755)
-    target = output / f'{app.slug}-{package_version}-linux-{arch}.AppImage'
+    target = output / f'{app.package_slug}-{package_version}-linux-{arch}.AppImage'
     if target.exists():
         target.unlink()
     tool = find_appimagetool()
@@ -506,7 +506,7 @@ if options.platform == 'android':
             missing = set(required) - names
             if missing:
                 raise SystemExit('APK 缺少原生库：' + ', '.join(sorted(missing)))
-        target = output / f'{app.slug}-{package_version}-{abi}.apk'
+        target = output / f'{app.package_slug}-{package_version}-{abi}.apk'
         shutil.copy2(source, target)
         artifacts.append(target)
 elif options.platform == 'windows':
@@ -522,7 +522,7 @@ elif options.platform == 'windows':
     if built != app.bundle_identifier:
         raise SystemExit(f'构建产物是 {built or "未知版本"}，与要打包的 {app.bundle_identifier} 不符，'
                          '请先用 build_windows.py 以相同参数重新构建。')
-    target = output / f'{app.slug}-{package_version}-windows-x64.zip'
+    target = output / f'{app.package_slug}-{package_version}-windows-x64.zip'
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
         for source in sorted(bundle.rglob('*')):
             if source.is_file():

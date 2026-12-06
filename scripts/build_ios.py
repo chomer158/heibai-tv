@@ -138,7 +138,7 @@ def main():
             raise SystemExit('ExportOptions.plist 不存在。')
         run([flutter, 'build', 'ipa', '--release', '--no-pub', '--export-options-plist', str(config), *flutter_arguments])
         for package in (root / 'build' / 'ios' / 'ipa').glob('*.ipa'):
-            destination = output / f'{app.slug}-{package_version}-ios.ipa'
+            destination = output / f'{app.package_slug}-{package_version}-ios.ipa'
             validate_package(package, 'Payload/Runner.app')
             shutil.copy2(package, destination)
             artifacts.append(destination)
@@ -155,7 +155,7 @@ def main():
             shutil.rmtree(payload)
         payload.mkdir(parents=True)
         shutil.copytree(application, payload / application.name, symlinks=True)
-        ipa = output / f'{app.slug}-{package_version}-ios-unsigned.ipa'
+        ipa = output / f'{app.package_slug}-{package_version}-ios-unsigned.ipa'
         if ipa.exists():
             ipa.unlink()
         run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(payload), str(ipa)])
