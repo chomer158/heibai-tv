@@ -31,6 +31,7 @@ import 'boss_key_tile.dart';
 import 'diary_view.dart';
 import 'settings_rows.dart';
 import 'player_bindings_settings.dart';
+import 'proxy_subscription_card.dart';
 import 'storage_view.dart';
 import 'webdav_card.dart';
 
@@ -628,6 +629,8 @@ class SettingsSection extends StatelessWidget {
     return [
       if (settings != null && settings.warning.isNotEmpty)
         _Note(settings.warning),
+      if (editor.allowed)
+        ProxySubscriptionCard(store: store, editor: editor),
       SettingsCard(
         children: [
           ?_editorError(),

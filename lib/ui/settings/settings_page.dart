@@ -96,6 +96,7 @@ const List<SettingsGroup> visibleSettingsGroups = [
   SettingsGroup.appearance,
   SettingsGroup.playback,
   SettingsGroup.download,
+  SettingsGroup.proxy,
   SettingsGroup.storage,
   SettingsGroup.about,
 ];
