@@ -28,7 +28,7 @@ class SwitchUserPage extends StatelessWidget {
                     key: ValueKey('switch-${profile.id}'),
                     profile: profile,
                     subtitle: profile.admin
-                        ? tr('管理员 · 全部权限')
+                        ? tr('主账号 · 全部功能')
                         : profileSummary(profile),
                     current: profile.id == current,
                     onTap: profile.id == current
