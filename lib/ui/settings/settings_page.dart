@@ -93,6 +93,15 @@ void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
       ),
     );
 
+/// 给纯观众用的设置项：跟看剧没关系的（弹幕、键位、老板键、云备份、代理、用户管理、诊断）不再露出来。
+const List<SettingsGroup> visibleSettingsGroups = [
+  SettingsGroup.appearance,
+  SettingsGroup.playback,
+  SettingsGroup.download,
+  SettingsGroup.storage,
+  SettingsGroup.about,
+];
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -270,7 +279,7 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             GroupCard(
               children: [
-                for (final group in SettingsGroup.values)
+                for (final group in visibleSettingsGroups)
                   if (group.visibleFor(television: television))
                     SettingsTile(
                       icon: group.icon,
@@ -396,7 +405,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _groupItems(bool television) => [
-    for (final group in SettingsGroup.values)
+    for (final group in visibleSettingsGroups)
       if (group.visibleFor(television: television))
         Padding(
           padding: const EdgeInsets.only(top: 4),
