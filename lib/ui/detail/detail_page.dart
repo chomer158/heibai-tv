@@ -11,6 +11,7 @@ import '../../local_profiles.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
+import '../collections/collections_page.dart';
 import '../downloads/download_picker_page.dart';
 import 'drama_social_card.dart';
 import '../player/playback_handle.dart';
@@ -489,6 +490,13 @@ class _DetailPageState extends State<DetailPage> {
             : Colors.transparent,
       ),
       actions: [
+        IconButton(
+          tooltip: tr('加入合集'),
+          onPressed: details.loading
+              ? null
+              : () => showAddToCollection(context, widget.store, details.drama),
+          icon: const Icon(Icons.playlist_add_rounded),
+        ),
         IconButton(
           tooltip: tr('更新剧集信息'),
           onPressed: details.loading ? null : _refresh,

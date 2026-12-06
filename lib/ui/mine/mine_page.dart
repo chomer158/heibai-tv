@@ -8,6 +8,7 @@ import '../../download_overview.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
+import '../collections/collections_page.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
@@ -15,7 +16,7 @@ import '../modules/modules_page.dart';
 import '../settings/settings_page.dart';
 import '../settings/source_account_view.dart';
 import '../shell/app_shell.dart';
-import '../users/user_editor.dart';
+import '../users/profile_editor.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
@@ -56,6 +57,9 @@ class MinePage extends StatelessWidget {
   void _openHistory(BuildContext context) =>
       openPage<void>(context, (_) => HistoryPage(store: store));
 
+  void _openCollections(BuildContext context) =>
+      openPage<void>(context, (_) => CollectionsPage(store: store));
+
   void _openDownloads(BuildContext context) => openPage<void>(
     context,
     (_) => DownloadsPage(
@@ -86,6 +90,11 @@ class MinePage extends StatelessWidget {
         icon: Icons.history_rounded,
         title: tr('观看历史'),
         onTap: () => _openHistory(context),
+      ),
+      _Entry(
+        icon: Icons.collections_bookmark_outlined,
+        title: tr('我的合集'),
+        onTap: () => _openCollections(context),
       ),
       if (store.profile.admin)
         _Entry(
@@ -495,7 +504,7 @@ class _ProfileHeader extends StatelessWidget {
                               visualDensity: VisualDensity.compact,
                               onPressed: () => openPage<void>(
                                 context,
-                                (_) => UserEditor(store: store, profile: profile),
+                                (_) => ProfileEditor(store: store),
                               ),
                               icon: Icon(
                                 Icons.edit_outlined,

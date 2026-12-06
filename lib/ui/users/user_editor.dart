@@ -11,9 +11,15 @@ import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
 
 class UserEditor extends StatefulWidget {
-  const UserEditor({super.key, required this.store, this.profile});
+  const UserEditor({
+    super.key,
+    required this.store,
+    this.profile,
+    this.title,
+  });
   final LocalStore store;
   final LocalProfile? profile;
+  final String? title;
 
   @override
   State<UserEditor> createState() => _UserEditorState();
@@ -127,6 +133,12 @@ class _UserEditorState extends State<UserEditor> {
     return (tr('设置密码'), _admin ? tr('设置后才能添加其他用户') : tr('不设密码时切换到该用户无需验证'));
   }
 
+  String get _defaultTitle {
+    final profile = widget.profile;
+    if (profile == null) return tr('添加用户');
+    return profile.admin ? tr('编辑主账号') : tr('编辑用户');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -148,9 +160,11 @@ class _UserEditorState extends State<UserEditor> {
         enabled: !_clearPin,
       ),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title ?? _defaultTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
         GroupCard(
           children: [
             Padding(
@@ -373,7 +387,8 @@ class _UserEditorState extends State<UserEditor> {
             ),
           ],
         ),
-      ],
+        ],
+      ),
     );
   }
 }
