@@ -12,6 +12,7 @@ import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../downloads/download_picker_page.dart';
+import 'drama_social_card.dart';
 import '../player/playback_handle.dart';
 import '../player/playback_page.dart';
 import '../shell/app_shell.dart';
@@ -609,6 +610,8 @@ class _DetailPageState extends State<DetailPage> {
                   padding: EdgeInsets.fromLTRB(16 + left, 14, 16 + right, 4),
                   child: _seasonRow(details, m),
                 ),
+              ),              SliverToBoxAdapter(
+                child: DramaSocialCard(dramaId: details.drama.id),
               ),
             if (details.episodes.isEmpty)
               SliverFillRemaining(
