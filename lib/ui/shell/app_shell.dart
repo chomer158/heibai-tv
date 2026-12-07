@@ -14,6 +14,7 @@ import '../../models.dart';
 import '../../remote_config.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
+import '../home/home_page.dart';
 import '../explore/source_actions.dart';
 import 'first_run_guide.dart';
 import '../follow/follow_page.dart';
@@ -28,6 +29,7 @@ import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
 
 enum AppTab {
+  home('首页', Icons.home_outlined, Icons.home_rounded),
   explore('发现', Icons.explore_outlined, Icons.explore),
   follow('追剧', Icons.bookmark_border_rounded, Icons.bookmark_rounded),
   history('历史', Icons.history_rounded, Icons.history_rounded),
@@ -197,6 +199,7 @@ class AppShellState extends State<AppShell> {
   List<AppTab> get _tabs => [
     for (final tab in AppTab.values)
       if (switch (tab) {
+        AppTab.home => true,
         AppTab.explore => widget.store.canBrowse,
         AppTab.history =>
           widget.store.historyTab && !AppScope.of(context).television,
@@ -310,6 +313,7 @@ class AppShellState extends State<AppShell> {
   }
 
   Widget _root(AppTab tab) => switch (tab) {
+    AppTab.home => HomePage(store: widget.store),
     AppTab.explore => ExplorePage(key: _explore, store: widget.store),
     AppTab.follow => FollowPage(
       store: widget.store,
