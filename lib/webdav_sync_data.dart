@@ -330,6 +330,7 @@ class SyncSnapshot {
     required this.favorites,
     required this.followStates,
     this.recentSearches = const [],
+    this.ratings = const {},
     this.meta = const SyncMeta(),
     this.updatedAt,
   });
@@ -338,6 +339,9 @@ class SyncSnapshot {
   final List<Drama> favorites;
   final Map<String, FollowState> followStates;
   final List<String> recentSearches;
+
+  /// 单剧评分：key 是「source:id」，值 1–5。
+  final Map<String, int> ratings;
   final SyncMeta meta;
   final DateTime? updatedAt;
 
@@ -363,6 +367,7 @@ class SyncSnapshot {
         for (final key in sortedStateKeys) key: followStates[key]!.toJson(),
       },
       'recentSearches': recentSearches,
+      'ratings': ratings,
       'meta': meta.toJson(),
     });
     if (utf8.encode(content).length > webDavMaxSyncBytes) {
@@ -428,6 +433,18 @@ class SyncSnapshot {
         recentSearches.add(query);
       }
     }
+    final rawRatings = data['ratings'];
+    final ratings = <String, int>{};
+    if (rawRatings is Map) {
+      for (final entry in rawRatings.entries) {
+        if (entry.key is! String) continue;
+        final key = entry.key as String;
+        final value = entry.value;
+        if (value is! int || value < 1 || value > 5) continue;
+        if (key.length > 200) continue;
+        ratings[key] = value;
+      }
+    }
     final meta = SyncMeta.fromJson(data['meta']);
     final updatedAt = data['updatedAt'] is String
         ? DateTime.tryParse(data['updatedAt'] as String)
@@ -437,6 +454,7 @@ class SyncSnapshot {
       favorites: favorites,
       followStates: followStates,
       recentSearches: recentSearches,
+      ratings: ratings,
       meta: meta,
       updatedAt: updatedAt,
     );
@@ -673,11 +691,14 @@ SyncMergeResult mergeSyncSnapshots(
     activeSearchKeys: mergedSearchKeys,
   );
 
+  final mergedRatings = <String, int>{...remote.ratings, ...local.ratings};
+
   final merged = SyncSnapshot(
     history: mergedHistoryList,
     favorites: mergedFavorites,
     followStates: mergedStates,
     recentSearches: mergedRecentSearches,
+    ratings: mergedRatings,
     meta: mergedMeta,
     updatedAt: timestamp,
   );
@@ -812,6 +833,10 @@ String _canonicalPayload(SyncSnapshot snapshot) {
       for (final key in stateKeys) key: snapshot.followStates[key]!.toJson(),
     },
     'recentSearches': snapshot.recentSearches,
+    'ratings': {
+      for (final key in snapshot.ratings.keys.toList()..sort())
+        key: snapshot.ratings[key],
+    },
     'meta': snapshot.meta.toJson(),
   });
 }
