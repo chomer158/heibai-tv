@@ -47,7 +47,7 @@ class _AdCarouselState extends State<AdCarousel> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 150,
+      height: 200,
       child: Stack(
         children: [
           PageView.builder(
@@ -63,15 +63,17 @@ class _AdCarouselState extends State<AdCarousel> {
             ),
           ),
           Positioned(
-            right: 16,
-            bottom: 12,
+            left: 0,
+            right: 0,
+            bottom: 10,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 0; i < widget.ads.length; i++)
                   Container(
                     width: i == _index ? 14 : 6,
                     height: 6,
-                    margin: const EdgeInsets.only(left: 4),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       color: i == _index
                           ? Colors.white
@@ -118,48 +120,6 @@ class _AdCard extends StatelessWidget {
             )
           else
             ColoredBox(color: colors.surfaceContainerHighest),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.4, 1],
-                colors: [Color(0x00000000), Color(0xBB000000)],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 12,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (ad.title.isNotEmpty)
-                  Text(
-                    ad.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                if (ad.advertiser.isNotEmpty)
-                  Text(
-                    ad.advertiser,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
-                      fontSize: 11.5,
-                    ),
-                  ),
-              ],
-            ),
-          ),
           Positioned.fill(
             child: Material(
               color: Colors.transparent,
