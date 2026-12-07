@@ -18,7 +18,6 @@ import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/follow_button.dart';
-import '../widgets/glass.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
 import '../widgets/pull_refresh.dart';
@@ -669,7 +668,7 @@ class _CategoryPageState extends State<_CategoryPage> {
   Widget build(BuildContext context) => widget.builder(context, this);
 }
 
-/// 题材小胶囊：单独一行、横向滚动，和上面的站源分类分开。
+/// 题材小胶囊：第二行，照鹿谷的样子——没选的是纯文字，选中的是实心圆角块。
 class _GenreRow extends StatelessWidget {
   const _GenreRow({
     required this.tabs,
@@ -688,18 +687,58 @@ class _GenreRow extends StatelessWidget {
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.fromLTRB(inset, 7, inset, 5),
+        padding: EdgeInsets.fromLTRB(inset, 6, inset, 6),
         itemCount: tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 4),
         itemBuilder: (context, index) {
           final tab = tabs[index];
-          return GlassChip(
+          return _GenrePill(
             label: tab.name,
-            compact: true,
             selected: tab.id == selectedId,
             onTap: () => onSelected(tab.id),
           );
         },
+      ),
+    );
+  }
+}
+
+class _GenrePill extends StatelessWidget {
+  const _GenrePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return FocusRing(
+      radius: 999,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          height: 32,
+          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? colors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+            ),
+          ),
+        ),
       ),
     );
   }
