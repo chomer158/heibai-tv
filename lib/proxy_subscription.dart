@@ -21,6 +21,7 @@ class ProxySubscription {
     this.updatedAt = 0,
     this.error = '',
     this.config = '',
+    this.node = '',
   });
 
   final String url;
@@ -35,6 +36,9 @@ class ProxySubscription {
   final int updatedAt;
   final String error;
   final String config;
+
+  /// 选中的节点名；空 = 自动（内核自己测速挑最快）。
+  final String node;
 
   int get used => upload + download;
   int get remaining => total <= 0 ? 0 : (total - used).clamp(0, total);
@@ -56,6 +60,7 @@ class ProxySubscription {
     int? updatedAt,
     String? error,
     String? config,
+    String? node,
   }) => ProxySubscription(
     url: url ?? this.url,
     enabled: enabled ?? this.enabled,
@@ -69,6 +74,7 @@ class ProxySubscription {
     updatedAt: updatedAt ?? this.updatedAt,
     error: error ?? this.error,
     config: config ?? this.config,
+    node: node ?? this.node,
   );
 
   Map<String, dynamic> toJson() => {
@@ -84,6 +90,7 @@ class ProxySubscription {
     'updatedAt': updatedAt,
     'error': error,
     'config': config,
+    'node': node,
   };
 
   factory ProxySubscription.fromJson(Map<String, dynamic> json) =>
@@ -100,6 +107,7 @@ class ProxySubscription {
         updatedAt: json['updatedAt'] is int ? json['updatedAt'] as int : 0,
         error: json['error'] as String? ?? '',
         config: json['config'] as String? ?? '',
+        node: json['node'] as String? ?? '',
       );
 }
 

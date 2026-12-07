@@ -74,6 +74,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
       final port = await ProxyCore.instance.start(
         _subscription.value.config,
         preferredPort: _preferredPort,
+        node: _subscription.value.node,
       );
       await _subscription.save(_subscription.value.copyWith(port: port));
       if (mounted) {
@@ -122,6 +123,7 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
         final port = await ProxyCore.instance.start(
           value.config,
           preferredPort: _preferredPort,
+          node: value.node,
         );
         await widget.editor.save(
           settings.copyWith(
@@ -151,6 +153,122 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
     );
     await _subscription.save(value.copyWith(enabled: false));
     if (mounted) setState(() => _message = tr('已关闭，只影响本 App'));
+  }
+
+  Future<void> _pickNode() async {
+    final value = _subscription.value;
+    final nodes = ProxyCore.instance.nodesOf(value.config);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.7,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('选择节点'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        tr('{0} 个可选', [nodes.length + 1]),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      ListTile(
+                        title: Text(tr('自动选择（推荐）')),
+                        subtitle: Text(
+                          tr('内核自己测速，挑当前最快的，挂了会自动换'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        trailing: value.node.isEmpty
+                            ? Icon(Icons.check_rounded, color: colors.primary)
+                            : null,
+                        onTap: () => Navigator.of(context).pop(''),
+                      ),
+                      if (nodes.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                          child: Text(
+                            tr('这个订阅没有列出节点（节点在远端），只能用自动选择'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      for (final node in nodes)
+                        ListTile(
+                          title: Text(
+                            node,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: value.node == node
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  color: colors.primary,
+                                )
+                              : null,
+                          onTap: () => Navigator.of(context).pop(node),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    final next = value.copyWith(node: picked);
+    await _subscription.save(next);
+    if (!next.enabled) return;
+    setState(() => _message = tr('正在切换节点…'));
+    try {
+      final port = await ProxyCore.instance.start(
+        next.config,
+        preferredPort: _preferredPort,
+        node: picked,
+      );
+      await _subscription.save(next.copyWith(port: port));
+      if (mounted) {
+        setState(
+          () => _message = picked.isEmpty
+              ? tr('自动选择 · 内核运行中 · 127.0.0.1:{0}', [port])
+              : tr('已固定「{0}」 · 127.0.0.1:{1}', [picked, port]),
+        );
+      }
+    } catch (failure) {
+      if (mounted) setState(() => _message = '$failure');
+    }
   }
 
   String _updatedLabel(int millis) {
@@ -331,6 +449,19 @@ class _ProxySubscriptionCardState extends State<ProxySubscriptionCard> {
             ),
           ),
         ],
+        if (subscription.config.isNotEmpty)
+          ListTile(
+            title: Text(tr('节点')),
+            subtitle: Text(
+              subscription.node.isEmpty
+                  ? tr('自动选择（内核测速挑最快）')
+                  : subscription.node,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: canEdit ? _pickNode : null,
+          ),
         if (subscription.error.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
