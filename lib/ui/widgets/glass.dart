@@ -145,7 +145,8 @@ class _GlassIconButtonState extends State<GlassIconButton> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = dark ? Colors.white : Colors.white;
+    // 透明质感那篇文章的做法：磨砂（模糊 + 提饱和度）打底，
+    // 上面压 11%→3.5% 的白渐变，边缘留一道亮边和顶部高光。
     return FocusRing(
       radius: 999,
       child: Tooltip(
@@ -159,34 +160,68 @@ class _GlassIconButtonState extends State<GlassIconButton> {
             scale: _down ? 0.92 : 1,
             duration: const Duration(milliseconds: 110),
             curve: Curves.easeOut,
-            child: Container(
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    base.withValues(alpha: dark ? 0.18 : 0.62),
-                    base.withValues(alpha: dark ? 0.05 : 0.26),
-                  ],
-                ),
-                border: Border.all(
-                  color: base.withValues(alpha: dark ? 0.24 : 0.7),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? 0.26 : 0.07),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+            child: ClipOval(
+              child: BackdropFilter(
+                filter: _frosted(1.5),
+                child: Container(
+                  width: widget.size,
+                  height: widget.size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: dark ? 0.13 : 0.11),
+                        Colors.white.withValues(alpha: dark ? 0.04 : 0.035),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: dark ? 0.30 : 0.55),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: dark ? 0.32 : 0.10),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Icon(
-                widget.icon,
-                size: widget.size * 0.48,
-                color: colors.onSurface,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 2,
+                        right: 2,
+                        top: 1,
+                        height: widget.size * 0.42,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(widget.size),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(
+                                    alpha: dark ? 0.22 : 0.5,
+                                  ),
+                                  Colors.white.withValues(alpha: 0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Center(
+                        child: Icon(
+                          widget.icon,
+                          size: widget.size * 0.48,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -194,6 +229,22 @@ class _GlassIconButtonState extends State<GlassIconButton> {
       ),
     );
   }
+}
+
+/// 磨砂滤镜：先模糊，再把饱和度提一点。
+ImageFilter _frosted(double saturation) {
+  const lr = 0.213, lg = 0.715, lb = 0.072;
+  final inv = 1 - saturation;
+  final matrix = <double>[
+    lr * inv + saturation, lg * inv, lb * inv, 0, 0, //
+    lr * inv, lg * inv + saturation, lb * inv, 0, 0, //
+    lr * inv, lg * inv, lb * inv + saturation, 0, 0, //
+    0, 0, 0, 1, 0,
+  ];
+  return ImageFilter.compose(
+    inner: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+    outer: ColorFilter.matrix(matrix),
+  );
 }
 
 /// 大一点的玻璃按钮。
