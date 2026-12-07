@@ -25,20 +25,10 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   unawaited(repository.updateBundledModules().catchError((_) => false));
   if (store.shareUsage) {
     unawaited(() async {
-      final String current;
       try {
-        current = await currentAppVersion();
-      } catch (_) {
-        return;
-      }
-      // 版本/启动上报和匿名使用统计各报各的：统计那一步要 POST 到静态更新
-      // 服务器，永远 405，以前它一失败就把后面的版本上报一起跳过了，
-      // 后台的启动次数和版本分布一直是 0。
-      try {
-        await DramaSocial.reportLaunch(version: current);
-      } catch (_) {}
-      try {
+        final current = await currentAppVersion();
         await repository.reportUsage(current);
+        await DramaSocial.reportLaunch(version: current);
       } catch (_) {}
     }());
   }
@@ -89,6 +79,51 @@ Future<void> _checkAppUpdateAtStartup(
       if (context.mounted) await _installUpdate(context, update);
     case _UpdateChoice.dismiss || null:
       return;
+  }
+}
+
+bool _checkingBackground = false;
+
+/// App 一直开着的时候也要能发现新版本：每 10 分钟、回到前台各查一次。
+Future<void> checkUpdatePeriodically(
+  BuildContext context,
+  LocalStore store,
+) async {
+  if (_checkingBackground) return;
+  _checkingBackground = true;
+  try {
+    final repository = AppScope.of(context).repository;
+    final String current;
+    final AppUpdate? update;
+    var forced = false;
+    try {
+      current = await currentAppVersion();
+      final remote = await DramaSocial.config();
+      forced = remote?['forceUpdate'] == true;
+      if (!forced && !store.checkUpdates) return;
+      update = await repository.checkUpdate(current);
+    } catch (_) {
+      return;
+    }
+    if (update == null || !context.mounted) return;
+    if (forced) {
+      await _forceUpdate(context, current, update);
+      return;
+    }
+    if (update.version == store.ignoredUpdate) return;
+    final choice = await _askUpdate(context, current, update, manual: false);
+    switch (choice) {
+      case _UpdateChoice.mute:
+        await store.setCheckUpdates(false);
+      case _UpdateChoice.skip:
+        await store.setIgnoredUpdate(update.version);
+      case _UpdateChoice.download || _UpdateChoice.mirrorDownload:
+        if (context.mounted) await _installUpdate(context, update);
+      case _UpdateChoice.dismiss || null:
+        return;
+    }
+  } finally {
+    _checkingBackground = false;
   }
 }
 
