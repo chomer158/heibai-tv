@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../app_language.dart';
 import '../app_scope.dart';
 import '../theme/motion.dart';
-import 'bar_button.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
+import 'glass.dart';
 
 class CategoryTabs<T> extends StatefulWidget {
   const CategoryTabs({
@@ -103,9 +103,10 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
       final onShowAll? when _overflows => Padding(
         padding: EdgeInsets.only(right: television ? 10 : 0),
         child: Builder(
-          builder: (anchor) => BarButton(
+          builder: (anchor) => GlassIconButton(
             icon: Icons.grid_view_rounded,
             tooltip: tr('全部分类'),
+            size: 34,
             onPressed: () => onShowAll(anchor),
           ),
         ),

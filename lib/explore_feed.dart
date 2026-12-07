@@ -23,6 +23,8 @@ const dramaGenres = [
   '古装',
   '逆袭',
   '总裁',
+  '萌宝',
+  '悬疑',
 ];
 
 CatalogCategory rankingTab(RankingBoard board) =>
