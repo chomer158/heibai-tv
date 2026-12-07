@@ -490,8 +490,10 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final profile = store.profile;
-    final name = profile.name.trim();
-    final displayName = name.isEmpty ? tr('黑白观众') : name;
+    final localName = profile.name.trim();
+    final displayName = store.accountSignedIn
+        ? store.accountName
+        : (localName.isEmpty ? tr('黑白观众') : localName);
     final bio = profile.bio.trim().isEmpty
         ? tr('看过 {0} 部，追着 {1} 部', [
             store.history.length,
@@ -598,7 +600,11 @@ class _ProfileHeader extends StatelessWidget {
                       child: FilledButton.icon(
                         onPressed: () => openUsers(context, store),
                         icon: const Icon(Icons.login_rounded, size: 18),
-                        label: Text(tr('登录 / 切换账号')),
+                        label: Text(
+                          store.accountSignedIn
+                              ? tr('幻想乐园 · {0}', [store.accountName])
+                              : tr('登录 / 切换账号'),
+                        ),
                       ),
                     ),
                   ],
