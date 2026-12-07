@@ -22,6 +22,7 @@ import '../widgets/cover_backdrop.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/follow_button.dart';
+import '../widgets/glass.dart';
 import '../theme/motion.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/pull_refresh.dart';
@@ -485,19 +486,22 @@ class _DetailPageState extends State<DetailPage> {
             : Colors.transparent,
       ),
       actions: [
-        IconButton(
+        GlassIconButton(
           tooltip: tr('加入合集'),
+          size: 38,
+          icon: Icons.playlist_add_rounded,
           onPressed: details.loading
               ? null
               : () => showAddToCollection(context, widget.store, details.drama),
-          icon: const Icon(Icons.playlist_add_rounded),
         ),
-        IconButton(
+        const SizedBox(width: 8),
+        GlassIconButton(
           tooltip: tr('更新剧集信息'),
+          size: 38,
+          icon: Icons.refresh_rounded,
           onPressed: details.loading ? null : _refresh,
-          icon: const Icon(Icons.refresh_rounded),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 10),
       ],
     );
   }
