@@ -164,6 +164,7 @@ class LocalStore extends ChangeNotifier {
       browse: profile.browse,
       bio: profile.bio,
       avatar: profile.avatar,
+      banner: profile.banner,
       salt: profile.salt,
       pinHash: profile.pinHash,
     );
@@ -1503,6 +1504,7 @@ class LocalStore extends ChangeNotifier {
     bool browse = true,
     String bio = '',
     String? avatar,
+    String? banner,
     String? pin,
   }) => _queue(() async {
     _requireAdmin();
@@ -1552,6 +1554,7 @@ class LocalStore extends ChangeNotifier {
       browse: targetId == 'default' ? true : browse,
       bio: cleanBio,
       avatar: avatar ?? old?.avatar ?? '',
+      banner: banner ?? old?.banner ?? '',
       salt: salt,
       pinHash: hash,
     );
@@ -1597,6 +1600,47 @@ class LocalStore extends ChangeNotifier {
           browse: profile.browse,
           bio: profile.bio,
           avatar: relative,
+          banner: profile.banner,
+          salt: profile.salt,
+          pinHash: profile.pinHash,
+        );
+        final profiles =
+            [
+              for (final item in _profiles)
+                if (item.id != profile.id) item,
+              updated,
+            ]..sort(
+              (a, b) => a.admin
+                  ? -1
+                  : b.admin
+                  ? 1
+                  : a.name.compareTo(b.name),
+            );
+        await _saveUsers(profiles, _current, _forceLogin);
+        _profiles = profiles;
+        _notify();
+      });
+
+  Future<void> saveBanner(List<int> bytes, {String ext = 'jpg'}) =>
+      _queue(() async {
+        final profile = this.profile;
+        if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+          throw StateError(tr('背景图要小于 8MB'));
+        }
+        final relative = 'users/${profile.id}/banner.$ext';
+        final file = File('${files.root.path}/$relative');
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes, flush: true);
+        final updated = LocalProfile(
+          id: profile.id,
+          name: profile.name,
+          admin: profile.admin,
+          sources: profile.sources,
+          download: profile.download,
+          browse: profile.browse,
+          bio: profile.bio,
+          avatar: profile.avatar,
+          banner: relative,
           salt: profile.salt,
           pinHash: profile.pinHash,
         );
