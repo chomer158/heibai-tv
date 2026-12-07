@@ -1383,7 +1383,5 @@ const englishTexts = <String, String>{
   '删掉这条分享？': 'Delete this share?',
   '删掉': 'Delete',
   '再想想': 'Not yet',
-  '重试': 'Retry',
-  '刷新': 'Refresh',
   '我的追剧': 'My follows',
 };
