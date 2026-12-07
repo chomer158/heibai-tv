@@ -11,16 +11,15 @@ import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../explore/ad_carousel.dart';
-import '../explore/home_sections.dart';
 import '../shell/app_shell.dart';
 import '../widgets/drama_tile.dart';
-import '../widgets/group_card.dart';
 import '../widgets/page_header.dart';
 
-/// 首页：精选横幅 + 广告轮播 + 每日推荐 + 推荐列表。
+/// 首页：流媒体应用的常见排版——大图 Hero + 横向内容轨。
 ///
-/// 数据直接从站源目录拉，避免依赖「发现」页的加载状态；
-/// 加载中给骨架、失败给重试、空目录给空状态，不再是一整页空白。
+/// 参考 Netflix / Disney+ 一类播放器 App 的信息结构：
+/// 顶部一张主推（16:9 大图 + 标题 + 播放按钮），下面按主题分轨横滑；
+/// 不做一整页三列网格，竖滑只负责切换「轨」，横滑才是浏览。
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.store});
   final LocalStore store;
@@ -80,8 +79,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         });
         return;
       }
-      final site = SourceSite.byId(id);
-      final catalog = SourceCatalog(repository, site);
+      final catalog = SourceCatalog(repository, SourceSite.byId(id));
       await catalog.loadCategories();
       final categories = catalog.categories;
       final tab = categories.isEmpty ? null : categories.first;
@@ -90,7 +88,6 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         setState(() {
           _items = const [];
           _loading = false;
-          _error = '';
         });
         return;
       }
@@ -118,9 +115,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _ads = ads);
   }
 
-  void _open(Drama drama) => openPage<void>(
+  void _open(Drama drama, {bool autoplay = false}) => openPage<void>(
     context,
-    (_) => DetailPage(store: widget.store, drama: drama),
+    (_) => DetailPage(store: widget.store, drama: drama, autoplay: autoplay),
   );
 
   Future<void> _openAd(HomeAd ad) async {
@@ -133,10 +130,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final banner = _items.take(6).toList();
+    final hero = _items.isNotEmpty ? _items.first : null;
     final picks = _items.skip(1).take(12).toList();
-    final rest = _items.skip(1).toList();
+    final latest = _items.skip(1).take(24).toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -153,134 +149,255 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const SizedBox(width: 8),
             ],
           ),
-          if (_loading) _skeleton(),          if (!_loading && _error.isNotEmpty) _errorCard(context, colors),
+          if (_loading) _skeleton(context),
+          if (!_loading && _error.isNotEmpty) _errorCard(context),
           if (!_loading && _error.isEmpty && _items.isEmpty)
-            _emptyCard(context, colors),
+            _emptyCard(context),
           if (!_loading && _items.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            BannerCarousel(dramas: banner, onOpen: _open),
+            if (hero != null) _hero(context, hero),
             if (_ads.isNotEmpty) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               AdCarousel(ads: _ads, onOpen: _openAd),
             ],
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SectionHeader(title: tr('每日推荐')),
-            ),
-            const SizedBox(height: 10),
-            DailyPicks(dramas: picks, onOpen: _open),
-            const SizedBox(height: 22),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SectionHeader(title: tr('最近更新')),
-            ),
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 900
-                    ? 6
-                    : constraints.maxWidth >= 600
-                    ? 4
-                    : 3;
-                return GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: rest.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 18,
-                    childAspectRatio: 0.60,
-                  ),
-                  itemBuilder: (context, index) => DramaTile(
-                    drama: rest[index],
-                    onTap: () => _open(rest[index]),
-                  ),
-                );
-              },
-            ),
+            if (picks.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _rail(context, tr('每日推荐'), picks, first: true),
+            ],
+            if (latest.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              _rail(context, tr('最近更新'), latest),
+            ],
           ],
         ],
       ),
     );
   }
 
-  Widget _skeleton() {
+  Widget _hero(BuildContext context, Drama drama) {
     final colors = Theme.of(context).colorScheme;
-    Widget bar(double height, {double width = double.infinity, double radius = 12}) =>
-        Container(
-          height: height,
-          width: width,
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(radius),
-          ),
-        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (drama.cover.isNotEmpty)
+                Image.network(
+                  drama.cover,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(color: colors.surfaceContainerHighest),
+                )
+              else
+                Container(color: colors.surfaceContainerHighest),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xE6000000)],
+                    stops: [0.35, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      drama.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      drama.category.isEmpty
+                          ? tr('今日主推')
+                          : '${drama.category} · ${tr('今日主推')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => _open(drama, autoplay: true),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                          label: Text(tr('播放')),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton(
+                          onPressed: () => _open(drama),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white54),
+                          ),
+                          child: Text(tr('详情')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rail(
+    BuildContext context,
+    String title,
+    List<Drama> dramas, {
+    bool first = false,
+  }) {
+    final screen = MediaQuery.sizeOf(context).width;
+    final cardWidth = screen >= 900 ? 150.0 : screen >= 600 ? 132.0 : 112.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 3,
+                height: 14,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: cardWidth * 1.62,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: dramas.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => SizedBox(
+              width: cardWidth,
+              child: DramaTile(
+                drama: dramas[index],
+                onTap: () => _open(dramas[index]),
+                subtitle: first && index < 3 ? tr('新') : null,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _skeleton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    Widget block(double height, {double? width, double radius = 14}) => Container(
+      height: height,
+      width: width,
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          bar(180, radius: 20),
-          bar(18, width: 120),
-          bar(14, width: 220),
-          bar(120, radius: 18),
-          bar(14, width: 160),
+          block(190, radius: 22),
+          block(16, width: 120),
+          Row(
+            children: [
+              for (var i = 0; i < 3; i++) ...[
+                Expanded(child: block(170, radius: 14)),
+                if (i < 2) const SizedBox(width: 10),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _errorCard(BuildContext context, ColorScheme colors) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-    child: Column(
-      children: [
-        Icon(Icons.cloud_off_rounded, size: 42, color: colors.onSurfaceVariant),
-        const SizedBox(height: 12),
-        Text(
-          tr('首页没拉到内容'),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: colors.onSurface,
+  Widget _errorCard(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 42, color: colors.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text(
+            tr('首页没拉到内容'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _error,
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: _load, child: Text(tr('重试'))),
-      ],
-    ),
-  );
+          const SizedBox(height: 6),
+          Text(
+            _error,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _load, child: Text(tr('重试'))),
+        ],
+      ),
+    );
+  }
 
-  Widget _emptyCard(BuildContext context, ColorScheme colors) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-    child: Column(
-      children: [
-        Icon(Icons.movie_outlined, size: 42, color: colors.onSurfaceVariant),
-        const SizedBox(height: 12),
-        Text(
-          tr('这个站源暂时没有内容'),
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          tr('到「发现」右上角换一个站源，或者点下面重试。'),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: _load, child: Text(tr('重试'))),
-      ],
-    ),
-  );
+  Widget _emptyCard(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      child: Column(
+        children: [
+          Icon(Icons.movie_outlined, size: 42, color: colors.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text(
+            tr('这个站源暂时没有内容'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('到「发现」右上角换一个站源，或者点下面重试。'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _load, child: Text(tr('重试'))),
+        ],
+      ),
+    );
+  }
 }
