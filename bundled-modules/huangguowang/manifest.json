@@ -1,0 +1,23 @@
+{
+    "api":  1,
+    "id":  "huangguowang",
+    "capabilities":  [
+                         "search"
+                     ],
+    "aliases":  [
+                    "xjtu.tegwqhtf.cc",
+                    "黄果短剧官网"
+                ],
+    "version":  "1.0.0",
+    "description":  "黄果短剧官网（xjtu.tegwqhtf.cc）：AI 短剧、原创短剧，国内直连可播",
+    "allowEmptyCatalog":  true,
+    "name":  "黄果短剧官网",
+    "baseUrl":  "https://xjtu.tegwqhtf.cc",
+    "runtime":  "js",
+    "hosts":  [
+                  "xjtu.tegwqhtf.cc",
+                  "tjyyjk.cn",
+                  "pic.adjykj.com"
+              ],
+    "adult":  true
+}
