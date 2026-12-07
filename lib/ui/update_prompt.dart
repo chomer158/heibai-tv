@@ -155,7 +155,11 @@ Future<void> checkUpdateManually(BuildContext context) async {
     return;
   }
   if (update == null) {
-    messenger.showSnackBar(SnackBar(content: Text(tr('已是最新版本'))));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(tr('已是最新版本（如果刚发过版，可能更新服务器还没指过来）')),
+      ),
+    );
     return;
   }
   if (!context.mounted) return;
