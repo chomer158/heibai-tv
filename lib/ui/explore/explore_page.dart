@@ -26,6 +26,7 @@ import '../widgets/source_bar.dart';
 import '../widgets/status_view.dart';
 import 'category_page.dart';
 import 'explore_hero.dart';
+import 'home_sections.dart';
 import 'source_actions.dart';
 
 class ExplorePage extends StatefulWidget {
@@ -503,6 +504,7 @@ class ExplorePageState extends State<ExplorePage> {
             padding: EdgeInsets.fromLTRB(inset, phone ? 12 : 16, inset, 0),
             child: hero,
           );
+    final picks = _dailyPicks(feed.items);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scroll = CustomScrollView(
@@ -529,6 +531,22 @@ class ExplorePageState extends State<ExplorePage> {
                       ),
                     ),
             ),
+            if (picks.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    phone ? 16 : 20,
+                    inset,
+                    0,
+                  ),
+                  child: DailyPicks(
+                    key: ValueKey(('picks', tab.id)),
+                    dramas: picks,
+                    onOpen: _open,
+                  ),
+                ),
+              ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(inset, desktop ? 20 : 16, inset, 0),
               sliver: DramaSliverGrid(
@@ -612,21 +630,29 @@ class ExplorePageState extends State<ExplorePage> {
         onDetail: () => _open(drama),
       );
     }
-    if (explore.featuredIn(tab) case final drama?) {
-      return ExploreHero(
-        key: ValueKey(('featured', drama.id)),
-        drama: drama,
-        kicker: tr('今日推荐'),
-        meta: [
-          if (drama.category.isNotEmpty) drama.category,
-          if (drama.episodes > 0) tr('共 {0} 集', [drama.episodes]),
-        ].join(' · '),
-        action: tr('立即观看'),
-        onPlay: () => _open(drama, autoplay: true),
-        onDetail: () => _open(drama),
+    if (explore.featuredIn(tab) case final featured?) {
+      final rest = explore.itemsIn(tab);
+      final dramas = [featured, ...rest.take(4)];
+      return BannerCarousel(
+        key: ValueKey(('banner', tab.id, dramas.map((d) => d.id).join(','))),
+        dramas: dramas,
+        onOpen: _open,
       );
     }
     return null;
+  }
+
+  /// 每天稳定换一批：同一天内顺序固定，过了零点换一批。
+  List<Drama> _dailyPicks(List<Drama> items) {
+    if (items.isEmpty) return const [];
+    final now = DateTime.now();
+    final day = now.year * 1000 + now.month * 40 + now.day;
+    final sorted = [...items]..sort((a, b) {
+      final ka = (a.id.hashCode ^ day) & 0x7fffffff;
+      final kb = (b.id.hashCode ^ day) & 0x7fffffff;
+      return ka.compareTo(kb);
+    });
+    return sorted.take(6).toList();
   }
 }
 
@@ -744,3 +770,4 @@ class _GenrePill extends StatelessWidget {
     );
   }
 }
+
