@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -486,9 +488,7 @@ class _ProfileHeader extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final profile = store.profile;
     final localName = profile.name.trim();
-    final displayName = store.accountSignedIn
-        ? store.accountName
-        : (localName.isEmpty ? tr('黑白观众') : localName);
+    final displayName = localName.isEmpty ? tr('黑白观众') : localName;
     final bio = profile.bio.trim().isEmpty
         ? tr('看过 {0} 部，追着 {1} 部', [
             store.history.length,
@@ -570,6 +570,31 @@ class _ProfileHeader extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 3),
+                    if (store.accountSignedIn) ...[
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 14,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              tr('幻想乐园 · {0}', [store.accountName]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: colors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                    ],
                     Text(
                       bio,
                       maxLines: 2,
@@ -607,6 +632,7 @@ class _ProfileHeader extends StatelessWidget {
                 name: displayName,
                 seed: profile.id,
                 size: avatarSize,
+                image: store.avatarFile(profile),
               ),
             ),
           ),
@@ -621,10 +647,12 @@ class _Avatar extends StatelessWidget {
     required this.name,
     required this.seed,
     this.size = 62,
+    this.image,
   });
   final String name;
   final String seed;
   final double size;
+  final File? image;
 
   List<Color> _colors(ColorScheme colors) {
     final index = seed.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % 4;
@@ -643,9 +671,19 @@ class _Avatar extends StatelessWidget {
     final initial = name.isEmpty
         ? '黑'
         : String.fromCharCode(name.runes.first);
+    final initialText = Text(
+      initial,
+      style: TextStyle(
+        fontSize: size * 0.4,
+        fontWeight: FontWeight.w800,
+        color: colors.onPrimary,
+      ),
+    );
+    final photo = image;
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -662,14 +700,15 @@ class _Avatar extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * 0.4,
-          fontWeight: FontWeight.w800,
-          color: colors.onPrimary,
-        ),
-      ),
+      child: photo == null
+          ? initialText
+          : Image.file(
+              photo,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => initialText,
+            ),
     );
   }
 }
@@ -725,7 +764,12 @@ class _AccountsCard extends StatelessWidget {
             focusNode: focusNode,
             minTileHeight: 68,
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-            leading: _Avatar(name: name, seed: profile.id, size: 40),
+            leading: _Avatar(
+              name: name,
+              seed: profile.id,
+              size: 40,
+              image: store.avatarFile(profile),
+            ),
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
               store.accountSignedIn
