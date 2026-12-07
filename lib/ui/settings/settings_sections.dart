@@ -70,6 +70,7 @@ enum SettingsGroup {
   bool visibleFor({required bool television}) => switch (this) {
     bindings => desktopPlatform && !television,
     slacking => Platform.isWindows || Platform.isMacOS,
+    users => false,
     _ => true,
   };
 }
