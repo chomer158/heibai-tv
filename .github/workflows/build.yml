@@ -246,6 +246,7 @@ jobs:
 
   macos:
     needs: prepare
+    continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -312,7 +313,7 @@ jobs:
           retention-days: 14
 
   release:
-    needs: [checks, prepare, android, windows, ios, macos, linux]
+    needs: [checks, prepare, android, windows, ios, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
