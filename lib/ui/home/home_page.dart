@@ -38,6 +38,10 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String _error = '';
   Timer? _adsTimer;
   bool _adsLoading = false;
+  final PageController _heroController = PageController();
+  Timer? _heroTimer;
+  int _heroIndex = 0;
+  int _heroCount = 0;
 
   @override
   void initState() {
@@ -61,7 +65,26 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _adsTimer?.cancel();
+    _heroTimer?.cancel();
+    _heroController.dispose();
     super.dispose();
+  }
+
+  /// 主推位三条轮换：进入页面就开始转，回到前台也继续。
+  void _syncHeroTimer(int count) {
+    if (count == _heroCount) return;
+    _heroCount = count;
+    _heroTimer?.cancel();
+    if (count < 2) return;
+    _heroTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_heroController.hasClients) return;
+      final next = (_heroIndex + 1) % count;
+      _heroController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   Future<void> _load() async {
@@ -164,9 +187,10 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final hero = _items.isNotEmpty ? _items.first : null;
-    final picks = _items.skip(1).take(10).toList();
-    final latest = _items.skip(1 + picks.length).take(24).toList();
+    final heroes = _items.take(3).toList();
+    final picks = _items.skip(heroes.length).take(10).toList();
+    final latest = _items.skip(heroes.length + picks.length).take(24).toList();
+    _syncHeroTimer(heroes.length);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -191,7 +215,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (!_loading && _error.isEmpty && _items.isEmpty)
             _emptyCard(context),
           if (!_loading && _items.isNotEmpty) ...[
-            if (hero != null) _hero(context, hero),
+            if (heroes.isNotEmpty) _hero(context, heroes),
             if (_categories.length > 1) ...[
               const SizedBox(height: 14),
               _categoryChips(context),
@@ -258,8 +282,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _hero(BuildContext context, Drama drama) {
-    final colors = Theme.of(context).colorScheme;
+  Widget _hero(BuildContext context, List<Drama> dramas) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
@@ -269,81 +292,134 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (drama.cover.isNotEmpty)
-                Image.network(
-                  drama.cover,
-                  fit: BoxFit.cover,
-                  cacheWidth: 900,
-                  errorBuilder: (_, _, _) => Container(color: colors.surfaceContainerHighest),
-                )
-              else
-                Container(color: colors.surfaceContainerHighest),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xF2000000)],
-                    stops: [0.45, 1],
+              PageView.builder(
+                controller: _heroController,
+                itemCount: dramas.length,
+                onPageChanged: (index) => setState(() => _heroIndex = index),
+                itemBuilder: (context, index) => _heroSlide(context, dramas[index]),
+              ),
+              if (dramas.length > 1)
+                Positioned(
+                  right: 14,
+                  top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${_heroIndex + 1}/${dramas.length}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      drama.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      drama.category.isEmpty
-                          ? tr('今日主推')
-                          : '${drama.category} · ${tr('今日主推')}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, color: Colors.white70),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        LiquidGlassButton(
-                          primary: true,
-                          onPressed: () => _open(drama, autoplay: true),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.play_arrow_rounded, size: 20),
-                              const SizedBox(width: 4),
-                              Text(tr('播放')),
-                            ],
+              if (dramas.length > 1)
+                Positioned(
+                  left: 18,
+                  bottom: 9,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < dramas.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.only(right: 5),
+                          width: i == _heroIndex ? 16 : 6,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(
+                              alpha: i == _heroIndex ? 0.95 : 0.4,
+                            ),
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        LiquidGlassButton(
-                          onPressed: () => _open(drama),
-                          child: Text(tr('详情')),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _heroSlide(BuildContext context, Drama drama) {
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (drama.cover.isNotEmpty)
+          Image.network(
+            drama.cover,
+            fit: BoxFit.cover,
+            cacheWidth: 900,
+            errorBuilder: (_, _, _) => Container(color: colors.surfaceContainerHighest),
+          )
+        else
+          Container(color: colors.surfaceContainerHighest),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Color(0xF2000000)],
+              stops: [0.45, 1],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 26,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                drama.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                drama.category.isEmpty
+                    ? tr('今日主推')
+                    : '${drama.category} · ${tr('今日主推')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  LiquidGlassButton(
+                    primary: true,
+                    onPressed: () => _open(drama, autoplay: true),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.play_arrow_rounded, size: 20),
+                        const SizedBox(width: 4),
+                        Text(tr('播放')),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  LiquidGlassButton(
+                    onPressed: () => _open(drama),
+                    child: Text(tr('详情')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
