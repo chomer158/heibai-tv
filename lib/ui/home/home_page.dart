@@ -132,8 +132,13 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final hero = _items.isNotEmpty ? _items.first : null;
-    final picks = _items.skip(1).take(12).toList();
-    final latest = _items.skip(1).take(24).toList();
+    final picks = _items.skip(1).take(10).toList();
+    final latest = _items.skip(1 + picks.length).take(24).toList();
+    final resume = widget.store.history
+        .where((entry) => entry.drama.source == widget.store.source)
+        .take(8)
+        .map((entry) => entry.drama)
+        .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -156,6 +161,10 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             _emptyCard(context),
           if (!_loading && _items.isNotEmpty) ...[
             if (hero != null) _hero(context, hero),
+            if (resume.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _rail(context, tr('继续观看'), resume),
+            ],
             if (_ads.isNotEmpty) ...[
               const SizedBox(height: 16),
               AdCarousel(ads: _ads, onOpen: _openAd),
@@ -303,7 +312,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: cardWidth * 1.62,
+          height: cardWidth * 1.95,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
