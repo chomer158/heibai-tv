@@ -147,6 +147,43 @@ class LocalStore extends ChangeNotifier {
     _notify();
   }
 
+  /// 登录云端账号后，本机昵称还是默认的「黑白观众」就换成账号昵称。
+  Future<void> adoptAccountName(String name) => _queue(() async {
+    _requireAdmin();
+    final clean = name.trim();
+    if (clean.isEmpty) return;
+    final profile = this.profile;
+    final current = profile.name.trim();
+    if (current.isNotEmpty && current != '黑白观众') return;
+    final updated = LocalProfile(
+      id: profile.id,
+      name: clean.length > 40 ? clean.substring(0, 40) : clean,
+      admin: profile.admin,
+      sources: profile.sources,
+      download: profile.download,
+      browse: profile.browse,
+      bio: profile.bio,
+      avatar: profile.avatar,
+      salt: profile.salt,
+      pinHash: profile.pinHash,
+    );
+    final profiles =
+        [
+          for (final item in _profiles)
+            if (item.id != profile.id) item,
+          updated,
+        ]..sort(
+          (a, b) => a.admin
+              ? -1
+              : b.admin
+              ? 1
+              : a.name.compareTo(b.name),
+        );
+    await _saveUsers(profiles, _current, _forceLogin);
+    _profiles = profiles;
+    _notify();
+  });
+
   Future<void> _initialize() async {
     _accountEmail = preferences.getString('accountEmail') ?? '';
     _accountName = preferences.getString('accountName') ?? '';
