@@ -536,7 +536,43 @@ class _ProfileHeader extends StatelessWidget {
             children: [
               SizedBox(
                 height: bannerHeight,
-                child: cover == null
+                child: profile.banner.isNotEmpty
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.file(
+                            File(
+                              '${store.files.root.path}/${profile.banner}',
+                            ),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    colors.primary.withValues(alpha: 0.55),
+                                    colors.tertiary.withValues(alpha: 0.35),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  colors.surface,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : cover == null
                     ? DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
