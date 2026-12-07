@@ -651,6 +651,11 @@ class _AccountsCard extends StatelessWidget {
               radius: 20,
               child: FilledButton.tonal(
                 onPressed: () => openUsers(context, store),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: const TextStyle(fontSize: 13),
+                ),
                 child: Text(tr('登录 / 切换')),
               ),
             ),
