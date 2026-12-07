@@ -17,8 +17,8 @@ import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/drama_grid.dart';
+import '../widgets/facet_row.dart';
 import '../widgets/follow_button.dart';
-import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
 import '../widgets/pull_refresh.dart';
@@ -696,7 +696,7 @@ class _CategoryPageState extends State<_CategoryPage> {
   Widget build(BuildContext context) => widget.builder(context, this);
 }
 
-/// 题材小胶囊：第二行，照鹿谷的样子——没选的是纯文字，选中的是实心圆角块。
+/// 题材筛选项：左侧「题材」标签块，右侧选项自动换行铺开，不再横向滚动。
 class _GenreRow extends StatelessWidget {
   const _GenreRow({
     required this.tabs,
@@ -711,64 +711,20 @@ class _GenreRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.fromLTRB(inset, 6, inset, 6),
-        itemCount: tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 4),
-        itemBuilder: (context, index) {
-          final tab = tabs[index];
-          return _GenrePill(
-            label: tab.name,
-            selected: tab.id == selectedId,
-            onTap: () => onSelected(tab.id),
-          );
-        },
+    return Padding(
+      padding: EdgeInsets.fromLTRB(inset, 2, inset, 2),
+      child: FacetRow(
+        label: tr('题材'),
+        options: [
+          for (final tab in tabs) FacetOption(tab.id, tab.name),
+        ],
+        selectedId: selectedId,
+        onSelected: onSelected,
       ),
     );
   }
 }
 
-class _GenrePill extends StatelessWidget {
-  const _GenrePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return FocusRing(
-      radius: 999,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-          height: 32,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? colors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? colors.onPrimary : colors.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+
 

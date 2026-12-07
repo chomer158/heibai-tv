@@ -4,12 +4,13 @@ import '../../app_language.dart';
 import '../../explore_feed.dart';
 import '../../models.dart';
 import '../app_scope.dart';
+import '../widgets/facet_row.dart';
 import '../widgets/glass.dart';
 
-/// 分类页：像鹿谷的「版块」那样，把分类铺成一张张卡片。
+/// 分类页：像网站的「筛选」面板那样，一行一个维度。
 ///
-/// 原来是个弹层，一屏塞几十个小胶囊，看着糊成一片；
-/// 现在改成独立页，站源分类按卡片网格排，题材单独一段。
+/// 左边是维度标签块，右边的选项按屏幕宽度自动换行；
+/// 不再把所有分类挤进一根横向滚动的条里。
 class CategoryPage extends StatefulWidget {
   const CategoryPage({super.key, required this.explore});
   final ExploreFeed explore;
@@ -54,11 +55,6 @@ class _CategoryPageState extends State<CategoryPage> {
       FormFactor.pad || FormFactor.window => 24.0,
       FormFactor.television => 32.0,
     };
-    final columns = switch (form) {
-      FormFactor.phone => 3,
-      FormFactor.pad || FormFactor.window => 5,
-      FormFactor.television => 6,
-    };
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -99,7 +95,10 @@ class _CategoryPageState extends State<CategoryPage> {
                         child: Text(
                           tr('分类'),
                           style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontSize: 24, fontWeight: FontWeight.w800),
+                              ?.copyWith(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                              ),
                         ),
                       ),
                     ],
@@ -145,35 +144,28 @@ class _CategoryPageState extends State<CategoryPage> {
                 ),
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(inset, 20, inset, 28),
+                    padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),
                     children: [
-                      _SectionTitle(
-                        title: tr('站源分类'),
-                        subtitle: tr('{0} 个', [main.length]),
-                      ),
-                      const SizedBox(height: 12),
-                      _CategoryGrid(
-                        tabs: main,
-                        selectedId: explore.tab.id,
-                        labelOf: labelOf,
-                        columns: columns,
-                        onPick: _pick,
-                      ),
-                      if (genres.isNotEmpty) ...[
-                        const SizedBox(height: 26),
-                        _SectionTitle(
-                          title: tr('题材'),
-                          subtitle: tr('{0} 个', [genres.length]),
-                        ),
-                        const SizedBox(height: 12),
-                        _CategoryGrid(
-                          tabs: genres,
+                      if (main.isNotEmpty)
+                        FacetRow(
+                          label: tr('分类'),
+                          options: [
+                            for (final tab in main)
+                              FacetOption(tab.id, labelOf(tab)),
+                          ],
                           selectedId: explore.tab.id,
-                          labelOf: (tab) => tab.name,
-                          columns: columns,
-                          onPick: _pick,
+                          onSelected: _pick,
                         ),
-                      ],
+                      if (genres.isNotEmpty)
+                        FacetRow(
+                          label: tr('题材'),
+                          options: [
+                            for (final tab in genres)
+                              FacetOption(tab.id, tab.name),
+                          ],
+                          selectedId: explore.tab.id,
+                          onSelected: _pick,
+                        ),
                       if (main.isEmpty && genres.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 40),
@@ -195,97 +187,6 @@ class _CategoryPageState extends State<CategoryPage> {
           },
         ),
       ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.subtitle});
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          subtitle,
-          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-        ),
-      ],
-    );
-  }
-}
-
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({
-    required this.tabs,
-    required this.selectedId,
-    required this.labelOf,
-    required this.columns,
-    required this.onPick,
-  });
-
-  final List<CatalogCategory> tabs;
-  final String selectedId;
-  final String Function(CatalogCategory) labelOf;
-  final int columns;
-  final ValueChanged<String> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: tabs.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 50,
-      ),
-      itemBuilder: (context, index) {
-        final tab = tabs[index];
-        final selected = tab.id == selectedId;
-        return Material(
-          color: selected ? colors.primary : colors.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: selected ? colors.primary : Colors.transparent,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onPick(tab.id),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  labelOf(tab),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? colors.onPrimary : colors.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
