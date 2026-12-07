@@ -750,9 +750,9 @@ class _AccountsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final profile = store.profile;
-    final name = profile.name.trim().isEmpty
-        ? tr('黑白观众')
-        : profile.name.trim();
+    final name = store.accountSignedIn
+        ? store.accountName
+        : tr('未登录');
     final accountSites = [
       for (final site in SourceSite.values)
         if (site.account && store.allowsSource(site.id)) site,
