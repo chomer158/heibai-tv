@@ -12,6 +12,7 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../explore/ad_carousel.dart';
 import '../shell/app_shell.dart';
+import '../widgets/cover_image.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_header.dart';
@@ -348,12 +349,13 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (drama.cover.isNotEmpty)
-          Image.network(
-            drama.cover,
-            fit: BoxFit.cover,
-            cacheWidth: 900,
-            errorBuilder: (_, _, _) => Container(color: colors.surfaceContainerHighest),
+        if (!DramaCover.imagesDisabled && drama.id.isNotEmpty)
+          CoverImage(
+            key: ValueKey('hero-${drama.id}-${drama.cover}'),
+            drama: drama,
+            repository: AppScope.of(context).repository,
+            retryable: false,
+            placeholder: Container(color: colors.surfaceContainerHighest),
           )
         else
           Container(color: colors.surfaceContainerHighest),

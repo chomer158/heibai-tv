@@ -462,22 +462,34 @@ class GlassBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return ClipRect(
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       child: BackdropFilter(
         filter: _frosted(1.6),
         child: Container(
           decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              colors.primary.withValues(alpha: dark ? 0.10 : 0.06),
+              colors.surface.withValues(alpha: dark ? 0.62 : 0.86),
+            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
                 Colors.white.withValues(alpha: dark ? 0.10 : 0.55),
-                Colors.white.withValues(alpha: dark ? 0.04 : 0.30),
+                Colors.white.withValues(alpha: dark ? 0.04 : 0.28),
               ],
             ),
             border: Border(
               top: BorderSide(
                 color: Colors.white.withValues(alpha: dark ? 0.28 : 0.70),
+              ),
+              left: BorderSide(
+                color: Colors.white.withValues(alpha: dark ? 0.10 : 0.30),
+              ),
+              right: BorderSide(
+                color: Colors.white.withValues(alpha: dark ? 0.10 : 0.30),
               ),
             ),
             boxShadow: [
