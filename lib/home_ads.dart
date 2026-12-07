@@ -28,7 +28,9 @@ class HomeAds {
     final client = HttpClient();
     try {
       final request = await client.getUrl(
-        Uri.parse('$base/ds/ads?slot=home'),
+        Uri.parse(
+          '$base/ds/ads?slot=home&t=${DateTime.now().millisecondsSinceEpoch}',
+        ),
       );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       final response = await request.close();
