@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../account_sync.dart';
 import '../app_build.dart';
 import '../app_device.dart';
 import '../app_language.dart';
@@ -60,6 +61,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
   WebDavSyncController? _webDavSync;
+  AccountSync? _accountSync;
   String? _syncedLanguage;
 
   @override
@@ -73,6 +75,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       ..addLateKeyEventHandler(_escape);
     if (widget.store case final store?) {
       _webDavSync = WebDavSyncController(store);
+      _accountSync = AccountSync(store);
     }
     _loadSystemColor();
   }
@@ -85,12 +88,17 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       _webDavSync = widget.store == null
           ? null
           : WebDavSyncController(widget.store!);
+      _accountSync?.dispose();
+      _accountSync = widget.store == null
+          ? null
+          : AccountSync(widget.store!);
     }
   }
 
   @override
   void dispose() {
     _webDavSync?.dispose();
+    _accountSync?.dispose();
     FocusManager.instance
       ..removeEarlyKeyEventHandler(_blockKeyboardFocus)
       ..removeEarlyKeyEventHandler(_leaveTextField)
@@ -108,6 +116,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _webDavSync?.onPaused();
+      _accountSync?.flush();
     }
   }
 
