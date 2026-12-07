@@ -258,15 +258,11 @@ class _CategoryGrid extends StatelessWidget {
         final tab = tabs[index];
         final selected = tab.id == selectedId;
         return Material(
-          color: selected
-              ? colors.primary.withValues(alpha: 0.16)
-              : colors.surfaceContainerHigh,
+          color: selected ? colors.primary : colors.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: selected
-                  ? colors.primary.withValues(alpha: 0.75)
-                  : Colors.transparent,
+              color: selected ? colors.primary : Colors.transparent,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -282,7 +278,7 @@ class _CategoryGrid extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? colors.primary : colors.onSurface,
+                    color: selected ? colors.onPrimary : colors.onSurface,
                   ),
                 ),
               ),
