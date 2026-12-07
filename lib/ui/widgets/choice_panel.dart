@@ -14,6 +14,13 @@ class ChoiceOption<T> {
   final String? translate;
 }
 
+/// 一组带标题的选项；用于把站源按类型分开显示。
+class ChoiceSection<T> {
+  const ChoiceSection(this.label, this.options);
+  final String label;
+  final List<ChoiceOption<T>> options;
+}
+
 class ChoiceGrid {
   const ChoiceGrid({
     required this.phone,
@@ -53,6 +60,7 @@ Future<T?> showChoicePanel<T>({
   required T? selected,
   required ChoiceGrid grid,
   ChoiceAction? action,
+  List<ChoiceSection<T>>? sections,
 }) {
   final form = AppScope.formFactorOf(context);
   final twoLine = options.any((option) => option.translate != null);
@@ -69,6 +77,7 @@ Future<T?> showChoicePanel<T>({
     twoLine: twoLine,
     columns: twoLine ? math.max(2, columns - 1) : columns,
     action: action,
+    sections: sections,
   );
   switch (form) {
     case FormFactor.phone:
@@ -148,6 +157,7 @@ class _ChoicePanel<T> extends StatelessWidget {
     required this.twoLine,
     required this.columns,
     required this.action,
+    this.sections,
   });
   final FormFactor form;
   final String title;
@@ -156,6 +166,59 @@ class _ChoicePanel<T> extends StatelessWidget {
   final bool twoLine;
   final int columns;
   final ChoiceAction? action;
+  final List<ChoiceSection<T>>? sections;
+
+  Widget _sectionedGrid(BuildContext context, List<ChoiceSection<T>> sections) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final television = form == FormFactor.television;
+    final spacing = television ? 12.0 : 8.0;
+    final extent = switch ((form, twoLine)) {
+      (FormFactor.phone, false) => 44.0,
+      (FormFactor.phone, true) => 58.0,
+      (FormFactor.pad || FormFactor.window, false) => 36.0,
+      (FormFactor.pad || FormFactor.window, true) => 50.0,
+      (FormFactor.television, false) => 48.0,
+      (FormFactor.television, true) => 64.0,
+    };
+    return CustomScrollView(
+      shrinkWrap: true,
+      slivers: [
+        for (final section in sections) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+              child: Text(
+                section.label,
+                style: text.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            sliver: SliverGrid.builder(
+              itemCount: section.options.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisSpacing: spacing,
+                crossAxisSpacing: spacing,
+                mainAxisExtent: extent,
+              ),
+              itemBuilder: (context, index) => _ChoiceCell<T>(
+                option: section.options[index],
+                selected: section.options[index].value == selected,
+                form: form,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +276,9 @@ class _ChoicePanel<T> extends StatelessWidget {
               padding: EdgeInsets.only(
                 right: form == FormFactor.phone ? 12 : 0,
               ),
-              child: GridView.builder(
+              child: sections != null
+                  ? _sectionedGrid(context, sections!)
+                  : GridView.builder(
                 shrinkWrap: true,
                 padding: EdgeInsets.all(television ? 12 : 6),
                 itemCount: options.length,

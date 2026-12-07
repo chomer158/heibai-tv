@@ -17,6 +17,7 @@ class RemoteSourceEntry {
     required this.url,
     required this.enabled,
     this.adult = false,
+    this.category = '',
   });
 
   factory RemoteSourceEntry.fromJson(Map<String, dynamic> json) =>
@@ -27,6 +28,7 @@ class RemoteSourceEntry {
         url: json['url'] as String? ?? '',
         enabled: json['enabled'] != false,
         adult: json['adult'] == true,
+        category: json['category'] as String? ?? '',
       );
 
   final String id;
@@ -35,6 +37,7 @@ class RemoteSourceEntry {
   final String url;
   final bool enabled;
   final bool adult;
+  final String category;
 }
 
 class RemoteSources {
@@ -46,6 +49,14 @@ class RemoteSources {
   static bool loaded = false;
 
   static List<RemoteSourceEntry> get items => _items;
+
+  /// 后台给某个源标好的类型（短剧 / 动漫 / 影视）；没标就返回空串。
+  static String categoryOf(String id) {
+    for (final entry in _items) {
+      if (entry.id == id) return entry.category.trim();
+    }
+    return '';
+  }
 
   static Future<void> load() async {
     HttpClient? client;

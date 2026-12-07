@@ -160,7 +160,11 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       await RemoteConfig.load();
       if (mounted) {
         final repository = AppScope.of(context).repository;
-        unawaited(syncRemoteSources(repository, widget.store));
+        unawaited(() async {
+          // 所有人都要读一次后台列表：站源分类（短剧/动漫/影视）靠它。
+          await RemoteSources.load();
+          await syncRemoteSources(repository, widget.store);
+        }());
       }
     if (mounted) await runStartupChecks(context, widget.store);
       if (mounted) await showFirstRunGuide(context, widget.store);
