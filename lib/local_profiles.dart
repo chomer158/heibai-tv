@@ -17,6 +17,7 @@ class LocalProfile {
     this.browse = true,
     this.bio = '',
     this.avatar = '',
+    this.banner = '',
     this.salt = '',
     this.pinHash = '',
   });
@@ -28,6 +29,7 @@ class LocalProfile {
   final bool browse;
   final String bio;
   final String avatar;
+  final String banner;
   final String salt;
   final String pinHash;
   bool get protected => salt.isNotEmpty && pinHash.isNotEmpty;
@@ -42,6 +44,7 @@ class LocalProfile {
     'browse': browse,
     'bio': bio,
     'avatar': avatar,
+    'banner': banner,
     'salt': salt,
     'pinHash': pinHash,
   };
@@ -53,6 +56,7 @@ class LocalProfile {
     final sources = (value['sources'] as List).cast<String>().toSet().toList();
     final bio = (value['bio'] as String? ?? '').trim();
     final avatar = (value['avatar'] as String? ?? '').trim();
+    final banner = (value['banner'] as String? ?? '').trim();
     final salt = value['salt'] as String? ?? '';
     final hash = value['pinHash'] as String? ?? '';
     if (!RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(id) ||
@@ -66,6 +70,10 @@ class LocalProfile {
             !RegExp(
               r'^users/[a-zA-Z0-9_-]{1,64}/avatar\.(png|jpg|webp)$',
             ).hasMatch(avatar)) ||
+        (banner.isNotEmpty &&
+            !RegExp(
+              r'^users/[a-zA-Z0-9_-]{1,64}/banner\.(png|jpg|webp)$',
+            ).hasMatch(banner)) ||
         admin != (id == 'default') ||
         sources.any((id) => !validSourceId(id)) ||
         (salt.isEmpty != hash.isEmpty) ||
@@ -83,6 +91,7 @@ class LocalProfile {
       browse: value['browse'] != false,
       bio: bio,
       avatar: avatar,
+      banner: banner,
       salt: salt,
       pinHash: hash,
     );
