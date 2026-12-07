@@ -1776,6 +1776,7 @@ class LocalStore extends ChangeNotifier {
           const <String, Object?>{},
       'syncMeta':
           await _readFile(_userFile(id, 'syncMeta')) ?? const <String, Object?>{},
+      'collections': preferences.getString('collections.v1.$id') ?? '',
     };
   }
 
@@ -1791,6 +1792,10 @@ class LocalStore extends ChangeNotifier {
     await put('favorites', data['favorites']);
     await put('followChecks', data['followChecks']);
     await put('syncMeta', data['syncMeta']);
+    final collections = data['collections'];
+    if (collections is String && collections.isNotEmpty) {
+      await preferences.setString('collections.v1.$id', collections);
+    }
     await _loadUser();
     _notify();
     _notifySync(immediate: true);
