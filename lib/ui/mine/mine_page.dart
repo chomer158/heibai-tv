@@ -76,6 +76,22 @@ class MinePage extends StatelessWidget {
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
 
+  Widget _services(BuildContext context) {
+    final items = <(IconData, String, VoidCallback)>[
+      (
+        Icons.collections_bookmark_outlined,
+        tr('我的合集'),
+        () => _openCollections(context),
+      ),
+      (Icons.history_rounded, tr('观看历史'), () => _openHistory(context)),
+      if (store.canDownload)
+        (Icons.download_rounded, tr('我的下载'), () => _openDownloads(context)),
+      (Icons.person_outline_rounded, tr('账号'), () => openUsers(context, store)),
+      (Icons.settings_outlined, tr('设置'), () => _openSettings(context)),
+    ];
+    return _ServiceGrid(items: items);
+  }
+
   Widget _entries(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
@@ -198,6 +214,11 @@ class MinePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: _ProfileHeader(store: store, downloads: downloads),
       ),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _services(context),
+      ),
       if (store.favorites.isNotEmpty) ...[
         const SizedBox(height: 6),
         SectionHeader(title: tr('正在追')),
@@ -238,6 +259,8 @@ class MinePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ProfileHeader(store: store, downloads: downloads),
+            const SizedBox(height: 14),
+            _services(context),
             if (store.favorites.isNotEmpty) ...[
               const SizedBox(height: 18),
               SectionHeader(
@@ -498,6 +521,9 @@ class _ProfileHeader extends StatelessWidget {
     final watched = store.history.length;
     final following = store.favorites.length;
     final finished = store.history.where((entry) => entry.finished).length;
+    final level = 1 + watched ~/ 10;
+    final levelProgress = (watched % 10) / 10;
+    final tags = _topTags(store);
     final cover = store.history.isNotEmpty ? store.history.first.drama : null;
     const bannerHeight = 108.0;
     const avatarSize = 64.0;
@@ -605,6 +631,26 @@ class _ProfileHeader extends StatelessWidget {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _LevelPill(level: level, progress: levelProgress),
+                        if (tags.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final tag in tags.take(4))
+                                  _TagPill(text: tag),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -640,6 +686,136 @@ class _ProfileHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ServiceGrid extends StatelessWidget {
+  const _ServiceGrid({required this.items});
+  final List<(IconData, String, VoidCallback)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          for (final (icon, label, onTap) in items)
+            Expanded(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 22, color: colors.primary),
+                      const SizedBox(height: 6),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelPill extends StatelessWidget {
+  const _LevelPill({required this.level, required this.progress});
+  final int level;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Lv.$level',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 34,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: progress.clamp(0.0, 1.0),
+                minHeight: 4,
+                backgroundColor: colors.primary.withValues(alpha: 0.15),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagPill extends StatelessWidget {
+  const _TagPill({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// 从收藏和观看记录里数最常见的题材，最多给 4 个。
+List<String> _topTags(LocalStore store) {
+  final counts = <String, int>{};
+  void add(Drama? drama) {
+    final tag = drama?.category.trim() ?? '';
+    if (tag.isEmpty) return;
+    counts[tag] = (counts[tag] ?? 0) + 1;
+  }
+
+  for (final drama in store.favorites) {
+    add(drama);
+  }
+  for (final entry in store.history) {
+    add(entry.drama);
+  }
+  final sorted = counts.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return [for (final item in sorted) item.key];
 }
 
 class _Avatar extends StatelessWidget {
