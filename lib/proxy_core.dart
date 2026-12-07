@@ -23,7 +23,6 @@ class ProxyCore {
   static const _portStart = 17890;
   static const _portCount = 50;
   static const _channel = MethodChannel('duanju/device');
-  static const autoNode = '';
 
   Process? _process;
   int _port = 0;
