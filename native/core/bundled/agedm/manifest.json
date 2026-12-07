@@ -1,0 +1,20 @@
+{
+  "id": "agedm",
+  "name": "AGE动漫",
+  "version": "1.0.0",
+  "description": "AGE动漫在线番剧，分类按站内来",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "group": "anime",
+  "groupName": "动漫",
+  "entryName": "AGE动漫",
+  "hosts": [
+    "www.agedm.io",
+    "api.agedm.io",
+    "m3u8.wuzhoupai.com",
+    "yyds.wuzhoupai.com"
+  ],
+  "capabilities": ["search"],
+  "allowEmptyCatalog": false
+}
