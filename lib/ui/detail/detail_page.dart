@@ -23,6 +23,7 @@ import '../widgets/cover_image.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/glass.dart';
+import '../widgets/moegirl_card.dart';
 import '../theme/motion.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/pull_refresh.dart';
@@ -605,6 +606,11 @@ class _DetailPageState extends State<DetailPage> {
                           padding: const EdgeInsets.only(top: 12),
                           child: _enter(3, _description(drama, m)),
                         ),
+                      if (drama.source == 'agedm' || drama.source == 'agedm2')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _enter(3, MoegirlCard(title: drama.title)),
+                        ),
                       if (details.warning.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -741,6 +747,11 @@ class _DetailPageState extends State<DetailPage> {
           Padding(
             padding: EdgeInsets.only(top: desktop ? 22 : 20),
             child: _enter(3, _description(drama, m)),
+          ),
+        if (drama.source == 'agedm' || drama.source == 'agedm2')
+          Padding(
+            padding: EdgeInsets.only(top: desktop ? 22 : 20),
+            child: _enter(3, MoegirlCard(title: drama.title)),
           ),
         if (details.warning.isNotEmpty)
           Padding(
