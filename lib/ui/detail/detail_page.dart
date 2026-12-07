@@ -1278,8 +1278,7 @@ class _DetailPageState extends State<DetailPage> {
 
   Widget _rating(BuildContext context, dynamic m, Drama drama) {
     final colors = Theme.of(context).colorScheme;
-    final key = 'rating:${drama.source}:${drama.id}';
-    final value = widget.store.preferences.getInt(key) ?? 0;
+    final value = widget.store.ratingOf(drama.source, drama.id);
     return Row(
       children: [
         Text(
@@ -1292,7 +1291,7 @@ class _DetailPageState extends State<DetailPage> {
             behavior: HitTestBehavior.opaque,
             onTap: () async {
               final next = i == value ? 0 : i;
-              await widget.store.preferences.setInt(key, next);
+              await widget.store.setRating(drama.source, drama.id, next);
               if (mounted) setState(() {});
             },
             child: Padding(
