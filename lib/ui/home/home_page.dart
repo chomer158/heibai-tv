@@ -188,6 +188,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Image.network(
                   drama.cover,
                   fit: BoxFit.cover,
+                  cacheWidth: 900,
                   errorBuilder: (_, _, _) => Container(color: colors.surfaceContainerHighest),
                 )
               else
