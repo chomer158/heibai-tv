@@ -2,6 +2,10 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.59+254
+
+- 修 AGE 模块接口名不对导致首页报「模块未导出函数 catalogPage」：改成 validCategory / catalogPage(page, category) / search(page, query) 的正确签名。
+
 ## 1.1.58+253
 
 - 首页轮播广告去掉左上角「广告」角标。
