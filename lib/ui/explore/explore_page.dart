@@ -40,8 +40,10 @@ class ExplorePage extends StatefulWidget {
   State<ExplorePage> createState() => ExplorePageState();
 }
 
-class ExplorePageState extends State<ExplorePage> {
+class ExplorePageState extends State<ExplorePage>
+    with WidgetsBindingObserver {
   ExploreFeed? _explore;
+  Timer? _adsTimer;
   final _scroll = ScrollController();
   final _search = TextEditingController();
   final _tabsKey = GlobalKey();
@@ -71,6 +73,21 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _adsTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => _loadAds(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadAds();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _explore ??= ExploreFeed(AppScope.of(context).repository, widget.store);
@@ -82,6 +99,8 @@ class ExplorePageState extends State<ExplorePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _adsTimer?.cancel();
     _explore?.dispose();
     _pager?.dispose();
     _scroll.dispose();
@@ -99,6 +118,7 @@ class ExplorePageState extends State<ExplorePage> {
     final scroll = _activeScroll;
     if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
     await _explore?.refresh();
+    await _loadAds();
   }
 
   void reselect() {
