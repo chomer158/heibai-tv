@@ -142,7 +142,10 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: EdgeInsets.only(
+          top: MediaQuery.paddingOf(context).top + 4,
+          bottom: 28,
+        ),
         children: [
           PageHeader(
             title: tr('首页'),
@@ -208,8 +211,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xE6000000)],
-                    stops: [0.35, 1],
+                    colors: [Colors.transparent, Color(0xF2000000)],
+                    stops: [0.45, 1],
                   ),
                 ),
               ),
@@ -226,7 +229,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
