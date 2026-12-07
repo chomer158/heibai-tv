@@ -630,7 +630,7 @@ class _FollowPageState extends State<FollowPage> {
             ],
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: AppScope.of(context).television ? 27 : 32,
+                bottom: AppScope.of(context).television ? 27 : 96,
               ),
             ),
           ],

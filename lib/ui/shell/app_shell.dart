@@ -28,6 +28,7 @@ import '../widgets/bar_button.dart';
 import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/glass.dart';
+import '../widgets/liquid_bottom_bar.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
 
@@ -408,6 +409,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         FormFactor.phone => ShellBars(
           notifier: _barsShown,
           child: Scaffold(
+            extendBody: true,
             body: NotificationListener<ScrollNotification>(
               onNotification: _scrolled,
               child: pages,
@@ -416,7 +418,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 ? null
                 : HideOnScroll(
                     alignment: Alignment.topCenter,
-                    child: GlassBottomBar(
+                    child: LiquidBottomBar(
                       selectedIndex: tabs.indexOf(_tab),
                       onSelect: (index) => _tap(tabs[index]),
                       destinations: [

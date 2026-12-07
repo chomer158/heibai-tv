@@ -2,11 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-/// 液态玻璃按钮：半透明渐变底 + 背景模糊 + 细亮边 + 左上高光 + 按下轻缩。
+/// 液态玻璃按钮：模糊打底 + 半透明渐变 + 亮边 + 会移动的高光 + 按下回弹。
 ///
-/// 真折射（背景弯折）需要 WebGL2 实时抓背景，Flutter 里做不到；
-/// 这里用一层 BackdropFilter 把身后的画面磨砂，再叠渐变和高光，
-/// 靠近似的「液态玻璃」。
+/// 真折射（边缘把背景弯折）需要 WebGL2 实时抓背景，Flutter 里做不到；
+/// 这里用「背景磨砂 + 缓慢扫过的高光 + 手指处聚焦光」把玻璃的动态做出来。
 class LiquidGlassButton extends StatefulWidget {
   const LiquidGlassButton({
     super.key,
@@ -31,8 +30,51 @@ class LiquidGlassButton extends StatefulWidget {
   State<LiquidGlassButton> createState() => _LiquidGlassButtonState();
 }
 
-class _LiquidGlassButtonState extends State<LiquidGlassButton> {
+class _LiquidGlassButtonState extends State<LiquidGlassButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sheen = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat();
+
   bool _pressed = false;
+  Offset? _glow;
+
+  @override
+  void dispose() {
+    _sheen.dispose();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent event) {
+    if (widget.onPressed == null) return;
+    setState(() {
+      _pressed = true;
+      _glow = event.localPosition;
+    });
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (_glow == null) return;
+    setState(() => _glow = event.localPosition);
+  }
+
+  void _up() {
+    if (widget.onPressed == null) return;
+    setState(() {
+      _pressed = false;
+      _glow = null;
+    });
+    widget.onPressed?.call();
+  }
+
+  void _cancel() {
+    if (_glow == null) return;
+    setState(() {
+      _pressed = false;
+      _glow = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,76 +97,87 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
               : Colors.black87)
         : (dark ? Colors.white : colors.onSurface);
 
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onPressed == null
-          ? null
-          : (_) => setState(() => _pressed = true),
-      onTapCancel: widget.onPressed == null
-          ? null
-          : () => setState(() => _pressed = false),
-      onTapUp: widget.onPressed == null
-          ? null
-          : (_) {
-              setState(() => _pressed = false);
-              widget.onPressed?.call();
-            },
-      onTap: widget.onPressed == null ? null : () {},
+    final button = Listener(
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: (_) => _up(),
+      onPointerCancel: (_) => _cancel(),
       child: AnimatedScale(
-        scale: _pressed ? 0.965 : 1,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
+        scale: _pressed ? 0.955 : 1,
+        duration: Duration(milliseconds: _pressed ? 90 : 260),
+        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(widget.radius),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
+            child: SizedBox(
               height: widget.height,
-              padding: widget.padding,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(widget.radius),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [fillTop, fillBottom],
-                ),
-                border: Border.all(color: edge, width: 1),
-              ),
               child: Stack(
                 children: [
-                  // 左上高光：一道白色到透明的斜向渐变。
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [fillTop, fillBottom],
+                        ),
+                        border: Border.all(color: edge, width: 1),
+                        borderRadius: BorderRadius.circular(widget.radius),
+                      ),
+                    ),
+                  ),
+                  // 缓慢扫过的高光：玻璃会「动」的地方。
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            widget.radius - 1,
-                          ),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.center,
-                            colors: [
-                              Colors.white.withValues(
-                                alpha: dark ? 0.16 : 0.30,
-                              ),
-                              Colors.white.withValues(alpha: 0),
-                            ],
-                            stops: const [0, 0.65],
+                      child: AnimatedBuilder(
+                        animation: _sheen,
+                        builder: (context, _) => CustomPaint(
+                          painter: _SweepPainter(
+                            progress: _sheen.value,
+                            color: Colors.white,
+                            peak: dark ? 0.10 : 0.22,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  Center(
-                    child: DefaultTextStyle(
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
+                  // 手指按住时的聚焦光：跟着手指走。
+                  if (_glow case final glow?)
+                    Positioned(
+                      left: glow.dx - 90,
+                      top: glow.dy - 90,
+                      width: 180,
+                      height: 180,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                Colors.white.withValues(
+                                  alpha: dark ? 0.20 : 0.30,
+                                ),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      child: IconTheme(
-                        data: IconThemeData(color: textColor, size: 20),
-                        child: widget.child,
+                    ),
+                  Padding(
+                    padding: widget.padding,
+                    child: Center(
+                      child: DefaultTextStyle(
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                        child: IconTheme(
+                          data: IconThemeData(color: textColor, size: 20),
+                          child: widget.child,
+                        ),
                       ),
                     ),
                   ),
@@ -138,4 +191,37 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
     if (!widget.expand) return button;
     return SizedBox(width: double.infinity, child: button);
   }
+}
+
+/// 一道斜着扫过的窄光带。
+class _SweepPainter extends CustomPainter {
+  _SweepPainter({required this.progress, required this.color, this.peak = 0.2});
+
+  final double progress;
+  final Color color;
+  final double peak;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final band = size.width * 0.45;
+    final travel = size.width + band * 2;
+    final x = -band + travel * progress;
+    final rect = Rect.fromLTWH(x, -size.height * 0.5, band, size.height * 2);
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: peak),
+          color.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.5, 1],
+      ).createShader(rect);
+    canvas.drawRect(rect, paint);
+  }
+
+  @override
+  bool shouldRepaint(_SweepPainter old) =>
+      old.progress != progress || old.peak != peak;
 }

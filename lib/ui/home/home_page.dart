@@ -197,7 +197,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
       child: ListView(
         padding: EdgeInsets.only(
           top: MediaQuery.paddingOf(context).top + 4,
-          bottom: 28,
+          bottom: 96,
         ),
         children: [
           PageHeader(

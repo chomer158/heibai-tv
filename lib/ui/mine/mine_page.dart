@@ -210,7 +210,7 @@ class MinePage extends StatelessWidget {
   }
 
   Widget _phone(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: 24),
+    padding: const EdgeInsets.only(bottom: 96),
     children: [
       PageHeader(
         title: tr('我的'),
@@ -329,7 +329,7 @@ class MinePage extends StatelessWidget {
           ],
         );
         return ListView(
-          padding: const EdgeInsets.only(bottom: 32),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
             PageHeader(
               title: tr('我的'),
