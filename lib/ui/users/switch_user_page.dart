@@ -75,6 +75,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
         name: result.displayName,
         token: result.token,
       );
+      await widget.store.adoptAccountName(result.displayName);
       if (!mounted) return;
       setState(() {
         _accountBusy = false;
