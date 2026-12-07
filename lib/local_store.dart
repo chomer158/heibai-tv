@@ -110,6 +110,15 @@ class LocalStore extends ChangeNotifier {
   String get accountToken => _accountToken;
   bool get accountSignedIn => _accountEmail.isNotEmpty;
 
+  bool _accountSyncReady = false;
+  bool get accountSyncReady => _accountSyncReady;
+
+  Future<void> setAccountSyncReady(bool value) async {
+    _accountSyncReady = value;
+    await preferences.setBool('accountSyncReady', value);
+    _notify();
+  }
+
   Future<void> saveAccount({
     required String email,
     required String name,
@@ -118,9 +127,11 @@ class LocalStore extends ChangeNotifier {
     _accountEmail = email;
     _accountName = name;
     _accountToken = token;
+    _accountSyncReady = false;
     await preferences.setString('accountEmail', email);
     await preferences.setString('accountName', name);
     await preferences.setString('accountToken', token);
+    await preferences.setBool('accountSyncReady', false);
     _notify();
   }
 
@@ -128,9 +139,11 @@ class LocalStore extends ChangeNotifier {
     _accountEmail = '';
     _accountName = '';
     _accountToken = '';
+    _accountSyncReady = false;
     await preferences.remove('accountEmail');
     await preferences.remove('accountName');
     await preferences.remove('accountToken');
+    await preferences.setBool('accountSyncReady', false);
     _notify();
   }
 
@@ -138,6 +151,7 @@ class LocalStore extends ChangeNotifier {
     _accountEmail = preferences.getString('accountEmail') ?? '';
     _accountName = preferences.getString('accountName') ?? '';
     _accountToken = preferences.getString('accountToken') ?? '';
+    _accountSyncReady = preferences.getBool('accountSyncReady') ?? false;
     try {
       await _load();
     } on FileSystemException catch (error) {
