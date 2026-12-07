@@ -13,6 +13,7 @@ import '../detail/detail_page.dart';
 import '../explore/ad_carousel.dart';
 import '../explore/home_sections.dart';
 import '../shell/app_shell.dart';
+import '../widgets/group_card.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/page_header.dart';
 
