@@ -337,7 +337,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
             const SizedBox(height: 8),
             Text(
               _syncNote ??
-                  tr('收藏、追剧、观看记录会传给这个账号；换手机登录后「从云端恢复」就能接着看。'),
+                  tr('收藏、追剧、观看记录、我的合集都会传给这个账号；换手机登录后「从云端恢复」就能接着看。'),
               style: TextStyle(
                 fontSize: 12,
                 color: _syncNote == null
