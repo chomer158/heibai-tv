@@ -58,6 +58,8 @@ class DramaSocial {
     }
   }
 
+  static Future<Map<String, dynamic>?> config() => _call('/config');
+
   static Future<({int count, bool liked})?> likeState(String dramaId) async {
     final data = await _call('/${Uri.encodeComponent(dramaId)}/like');
     if (data == null) return null;
