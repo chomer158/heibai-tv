@@ -1465,6 +1465,7 @@ class LocalStore extends ChangeNotifier {
     required bool download,
     bool browse = true,
     String bio = '',
+    String? avatar,
     String? pin,
   }) => _queue(() async {
     _requireAdmin();
@@ -1513,6 +1514,7 @@ class LocalStore extends ChangeNotifier {
       download: download,
       browse: targetId == 'default' ? true : browse,
       bio: cleanBio,
+      avatar: avatar ?? old?.avatar ?? '',
       salt: salt,
       pinHash: hash,
     );
@@ -1532,6 +1534,52 @@ class LocalStore extends ChangeNotifier {
     _profiles = profiles;
     _notify();
   });
+  File? avatarFile(LocalProfile profile) {
+    final name = profile.avatar;
+    if (name.isEmpty) return null;
+    final file = File('${files.root.path}/$name');
+    return file.existsSync() ? file : null;
+  }
+
+  Future<void> saveAvatar(List<int> bytes, {String ext = 'png'}) =>
+      _queue(() async {
+        final profile = this.profile;
+        if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) {
+          throw StateError(tr('头像要小于 4MB'));
+        }
+        final relative = 'users/${profile.id}/avatar.$ext';
+        final file = File('${files.root.path}/$relative');
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes, flush: true);
+        final updated = LocalProfile(
+          id: profile.id,
+          name: profile.name,
+          admin: profile.admin,
+          sources: profile.sources,
+          download: profile.download,
+          browse: profile.browse,
+          bio: profile.bio,
+          avatar: relative,
+          salt: profile.salt,
+          pinHash: profile.pinHash,
+        );
+        final profiles =
+            [
+              for (final item in _profiles)
+                if (item.id != profile.id) item,
+              updated,
+            ]..sort(
+              (a, b) => a.admin
+                  ? -1
+                  : b.admin
+                  ? 1
+                  : a.name.compareTo(b.name),
+            );
+        await _saveUsers(profiles, _current, _forceLogin);
+        _profiles = profiles;
+        _notify();
+      });
+
   Future<void> deleteProfile(String id) => _queue(() async {
     _requireAdmin();
     if (id == 'default') throw StateError(tr('不能删除主账号'));
