@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_language.dart';
 import '../../local_store.dart';
@@ -28,6 +32,47 @@ class _ProfileEditorState extends State<ProfileEditor> {
   }
 
   void _refresh() => setState(() {});
+
+  Future<void> _pickAvatar() async {
+    if (_busy) return;
+    PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      );
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message ?? '$error');
+      return;
+    }
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return;
+    final lower = file.name.toLowerCase();
+    final ext = lower.endsWith('.png')
+        ? 'png'
+        : lower.endsWith('.webp')
+        ? 'webp'
+        : 'jpg';
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.store.saveAvatar(bytes, ext: ext);
+      if (mounted) setState(() {});
+    } catch (failure) {
+      if (mounted) {
+        setState(() {
+          _error = failure is StateError ? failure.message : '$failure';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -87,7 +132,13 @@ class _ProfileEditorState extends State<ProfileEditor> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          _PreviewCard(name: name, bio: bio, seed: profile.id),
+          _PreviewCard(
+            name: name,
+            bio: bio,
+            seed: profile.id,
+            avatar: widget.store.avatarFile(profile),
+            onChangeAvatar: _busy ? null : _pickAvatar,
+          ),
           const SizedBox(height: 14),
           GroupCard(
             children: [
@@ -135,7 +186,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              tr('头像按昵称自动生成；密码和站源权限在「管理用户」里改。'),
+              tr('头像可以点「换头像」自己选一张；密码和站源权限在「管理用户」里改。'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.5,
@@ -153,10 +204,14 @@ class _PreviewCard extends StatelessWidget {
     required this.name,
     required this.bio,
     required this.seed,
+    this.avatar,
+    this.onChangeAvatar,
   });
   final String name;
   final String bio;
   final String seed;
+  final File? avatar;
+  final VoidCallback? onChangeAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +224,7 @@ class _PreviewCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Row(
           children: [
-            _Avatar(name: name, seed: seed),
+            _Avatar(name: name, seed: seed, image: avatar),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -195,6 +250,17 @@ class _PreviewCard extends StatelessWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: onChangeAvatar,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                    label: Text(tr('换头像')),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -206,9 +272,10 @@ class _PreviewCard extends StatelessWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, required this.seed});
+  const _Avatar({required this.name, required this.seed, this.image});
   final String name;
   final String seed;
+  final File? image;
 
   @override
   Widget build(BuildContext context) {
@@ -223,9 +290,19 @@ class _Avatar extends StatelessWidget {
     final initial = name.isEmpty
         ? '黑'
         : String.fromCharCode(name.runes.first);
+    final initialText = Text(
+      initial,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final photo = image;
     return Container(
       width: 58,
       height: 58,
+      clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -235,14 +312,15 @@ class _Avatar extends StatelessWidget {
           colors: pairs[index],
         ),
       ),
-      child: Text(
-        initial,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+      child: photo == null
+          ? initialText
+          : Image.file(
+              photo,
+              width: 58,
+              height: 58,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => initialText,
+            ),
     );
   }
 }
