@@ -1,5 +1,6 @@
 // 黄果短剧榜（xjtu.tegwqhtf.cc）：国内直连就能播的黄果系镜像，走它自己的 JSON 接口
 const siteBaseUrl = "https://xjtu.tegwqhtf.cc";
+const fallbackBaseUrl = "https://huangguotop.com";
 const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 const channel = "黄果短剧";
 const idPattern = /^[1-9][0-9]{0,17}$/;
@@ -7,64 +8,87 @@ const idPattern = /^[1-9][0-9]{0,17}$/;
 // 题材分类：这个站没有分类接口，用它的搜索接口按题材词自动归类
 const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 
-function apiUrl(path) {
-  return siteBaseUrl + path;
+function apiUrl(path, base) {
+  return (base || siteBaseUrl) + path;
 }
 
-function getJson(path, origin) {
-  const url = apiUrl(path);
-  const response = host.fetch({
-    method: "GET",
-    url,
-    headers: {
-      "User-Agent": userAgent,
-      Accept: "application/json",
-      Referer: origin || siteBaseUrl + "/",
-    },
-    timeoutMs: 25000,
-    anyStatus: true,
-    limit: 8 * 1024 * 1024,
-  });
-  if (response.status !== 200) {
-    throw new Error("黄果短剧接口 " + response.status);
-  }
-  const body = String(response.body || "");
-  const start = body.indexOf("{");
+function parseJsonBody(body) {
+  const text = String(body || "");
+  const start = text.indexOf("{");
   if (start < 0) throw new Error("黄果短剧接口返回的不是 JSON");
-  const json = JSON.parse(body.slice(start));
+  const json = JSON.parse(text.slice(start));
   if (json && json.status === 0 && json.msg) {
     throw new Error("黄果短剧：" + json.msg);
   }
   return json;
 }
 
+function getJson(path, origin) {
+  const bases = [siteBaseUrl, fallbackBaseUrl];
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i];
+    try {
+      const response = host.fetch({
+        method: "GET",
+        url: apiUrl(path, base),
+        headers: {
+          "User-Agent": userAgent,
+          Accept: "application/json",
+          Referer: origin || base + "/",
+        },
+        timeoutMs: 20000,
+        anyStatus: true,
+        limit: 8 * 1024 * 1024,
+      });
+      if (response.status !== 200) {
+        throw new Error("黄果短剧接口 " + response.status);
+      }
+      return parseJsonBody(response.body);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("黄果短剧接口不可用");
+}
+
 function postJson(path, referer) {
-  const response = host.fetch({
-    method: "POST",
-    url: apiUrl(path),
-    body: "{}",
-    headers: {
-      "User-Agent": userAgent,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Origin: siteBaseUrl,
-      Referer: referer || siteBaseUrl + "/",
-    },
-    timeoutMs: 25000,
-    anyStatus: true,
-    limit: 8 * 1024 * 1024,
-  });
-  if (response.status !== 200) {
-    throw new Error("黄果短剧播放接口 " + response.status);
+  const bases = [siteBaseUrl, fallbackBaseUrl];
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i];
+    try {
+      const response = host.fetch({
+        method: "POST",
+        url: apiUrl(path, base),
+        body: "{}",
+        headers: {
+          "User-Agent": userAgent,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Origin: base,
+          Referer: referer || base + "/",
+        },
+        timeoutMs: 20000,
+        anyStatus: true,
+        limit: 8 * 1024 * 1024,
+      });
+      if (response.status !== 200) {
+        throw new Error("黄果短剧播放接口 " + response.status);
+      }
+      const text = String(response.body || "");
+      const start = text.indexOf("{");
+      if (start < 0) throw new Error("黄果短剧播放接口返回的不是 JSON");
+      const json = JSON.parse(text.slice(start));
+      if (!json || json.status !== 1) {
+        throw new Error("黄果短剧：" + ((json && json.msg) || "播放接口没给地址"));
+      }
+      return json;
+    } catch (error) {
+      lastError = error;
+    }
   }
-  const body = String(response.body || "");
-  const start = body.indexOf("{");
-  if (start < 0) throw new Error("黄果短剧播放接口返回的不是 JSON");
-  const json = JSON.parse(body.slice(start));
-  if (!json || json.status !== 1) {
-    throw new Error("黄果短剧：" + ((json && json.msg) || "播放接口没给地址"));
-  }
-  return json;
+  throw lastError || new Error("黄果短剧播放接口不可用");
 }
 
 function truncate(text, limit) {
