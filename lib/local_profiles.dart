@@ -16,6 +16,7 @@ class LocalProfile {
     this.download = true,
     this.browse = true,
     this.bio = '',
+    this.avatar = '',
     this.salt = '',
     this.pinHash = '',
   });
@@ -26,6 +27,7 @@ class LocalProfile {
   final bool download;
   final bool browse;
   final String bio;
+  final String avatar;
   final String salt;
   final String pinHash;
   bool get protected => salt.isNotEmpty && pinHash.isNotEmpty;
@@ -39,6 +41,7 @@ class LocalProfile {
     'download': download,
     'browse': browse,
     'bio': bio,
+    'avatar': avatar,
     'salt': salt,
     'pinHash': pinHash,
   };
@@ -49,6 +52,7 @@ class LocalProfile {
     final admin = value['admin'] == true;
     final sources = (value['sources'] as List).cast<String>().toSet().toList();
     final bio = (value['bio'] as String? ?? '').trim();
+    final avatar = (value['avatar'] as String? ?? '').trim();
     final salt = value['salt'] as String? ?? '';
     final hash = value['pinHash'] as String? ?? '';
     if (!RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(id) ||
@@ -58,6 +62,10 @@ class LocalProfile {
         name.isEmpty ||
         name.length > 40 ||
         bio.length > 80 ||
+        (avatar.isNotEmpty &&
+            !RegExp(
+              r'^users/[a-zA-Z0-9_-]{1,64}/avatar\.(png|jpg|webp)$',
+            ).hasMatch(avatar)) ||
         admin != (id == 'default') ||
         sources.any((id) => !validSourceId(id)) ||
         (salt.isEmpty != hash.isEmpty) ||
@@ -74,6 +82,7 @@ class LocalProfile {
       download: value['download'] != false,
       browse: value['browse'] != false,
       bio: bio,
+      avatar: avatar,
       salt: salt,
       pinHash: hash,
     );
