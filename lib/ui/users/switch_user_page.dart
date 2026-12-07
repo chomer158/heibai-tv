@@ -29,6 +29,8 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
   final _account = AccountClient();
   bool _accountBusy = false;
   String? _accountError;
+  bool _syncBusy = false;
+  String? _syncNote;
 
   @override
   void dispose() {
@@ -109,7 +111,87 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
     setState(() {
       _accountBusy = false;
       _accountError = null;
+      _syncNote = null;
     });
+  }
+
+  Future<void> _uploadSync() async {
+    setState(() {
+      _syncBusy = true;
+      _syncNote = null;
+    });
+    final data = await widget.store.exportRecords();
+    final result = await _account.uploadSync(
+      widget.store.accountToken,
+      data,
+    );
+    if (!mounted) return;
+    setState(() {
+      _syncBusy = false;
+      _syncNote = result.ok ? tr('已上传到账号，换手机也能恢复') : result.error;
+    });
+  }
+
+  Future<void> _restoreSync() async {
+    setState(() {
+      _syncBusy = true;
+      _syncNote = null;
+    });
+    final result = await _account.downloadSync(widget.store.accountToken);
+    if (!mounted) return;
+    if (!result.ok) {
+      setState(() {
+        _syncBusy = false;
+        _syncNote = result.error;
+      });
+      return;
+    }
+    final data = result.data;
+    if (data == null) {
+      setState(() {
+        _syncBusy = false;
+        _syncNote = tr('云端还没有记录，先在本机点「上传记录」');
+      });
+      return;
+    }
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('从云端恢复？')),
+        content: Text(
+          tr('会用账号里的收藏、追剧和观看记录覆盖这台设备当前账号的记录，先上传一次备份更稳妥。'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr('恢复')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (accepted != true) {
+      setState(() => _syncBusy = false);
+      return;
+    }
+    try {
+      await widget.store.importRecords(data);
+      if (!mounted) return;
+      setState(() {
+        _syncBusy = false;
+        _syncNote = tr('已从云端恢复');
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _syncBusy = false;
+        _syncNote = tr('恢复失败：{0}', ['$error']);
+      });
+    }
   }
 
   Widget _accountCard(ColorScheme colors) {
@@ -119,35 +201,74 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
           : widget.store.accountName.substring(0, 1);
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: colors.primary,
-              child: Text(avatar, style: TextStyle(color: colors.onPrimary)),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: colors.primary,
+                  child: Text(
+                    avatar,
+                    style: TextStyle(color: colors.onPrimary),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.store.accountName,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        widget.store.accountEmail,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: _accountBusy ? null : _accountLogout,
+                  child: Text(tr('退出登录')),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.store.accountName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _syncBusy ? null : _uploadSync,
+                    icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                    label: Text(tr('上传记录')),
                   ),
-                  Text(
-                    widget.store.accountEmail,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurfaceVariant,
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _syncBusy ? null : _restoreSync,
+                    icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                    label: Text(tr('从云端恢复')),
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _syncNote ??
+                  tr('收藏、追剧、观看记录会传给这个账号；换手机登录后「从云端恢复」就能接着看。'),
+              style: TextStyle(
+                fontSize: 12,
+                color: _syncNote == null
+                    ? colors.onSurfaceVariant
+                    : colors.primary,
               ),
-            ),
-            OutlinedButton(
-              onPressed: _accountBusy ? null : _accountLogout,
-              child: Text(tr('退出登录')),
             ),
           ],
         ),
