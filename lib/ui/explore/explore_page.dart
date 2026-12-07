@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
 import '../../explore_feed.dart';
+import '../../home_ads.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
@@ -25,6 +27,7 @@ import '../widgets/pull_refresh.dart';
 import '../widgets/source_bar.dart';
 import '../widgets/status_view.dart';
 import 'category_page.dart';
+import 'ad_carousel.dart';
 import 'explore_hero.dart';
 import 'home_sections.dart';
 import 'source_actions.dart';
@@ -50,11 +53,31 @@ class ExplorePageState extends State<ExplorePage> {
   bool _paged = false;
   bool _dragging = false;
   String _shown = '';
+  List<HomeAd> _homeAds = const [];
+  bool _adsRequested = false;
+
+  Future<void> _loadAds() async {
+    final ads = await HomeAds.fetch();
+    if (!mounted) return;
+    setState(() => _homeAds = ads);
+  }
+
+  Future<void> _openAd(HomeAd ad) async {
+    HomeAds.click(ad.id);
+    if (ad.link.isEmpty) return;
+    final uri = Uri.tryParse(ad.link);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _explore ??= ExploreFeed(AppScope.of(context).repository, widget.store);
+    if (!_adsRequested) {
+      _adsRequested = true;
+      _loadAds();
+    }
   }
 
   @override
@@ -515,6 +538,18 @@ class ExplorePageState extends State<ExplorePage> {
               SliverPadding(
                 padding: const EdgeInsets.only(top: 8),
                 sliver: SliverToBoxAdapter(child: tabs),
+              ),
+            if (_homeAds.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    phone ? 10 : 14,
+                    inset,
+                    0,
+                  ),
+                  child: AdCarousel(ads: _homeAds, onOpen: _openAd),
+                ),
               ),
             SliverToBoxAdapter(
               child: television
