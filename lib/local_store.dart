@@ -100,7 +100,44 @@ class LocalStore extends ChangeNotifier {
   int _failures = 0;
   DateTime _retryAfter = DateTime(2000);
 
+  // 幻想乐园账号（云端）：只存 token 和显示名，记录仍按本机账号分开。
+  String _accountEmail = '';
+  String _accountName = '';
+  String _accountToken = '';
+
+  String get accountEmail => _accountEmail;
+  String get accountName => _accountName;
+  String get accountToken => _accountToken;
+  bool get accountSignedIn => _accountEmail.isNotEmpty;
+
+  Future<void> saveAccount({
+    required String email,
+    required String name,
+    required String token,
+  }) async {
+    _accountEmail = email;
+    _accountName = name;
+    _accountToken = token;
+    await preferences.setString('accountEmail', email);
+    await preferences.setString('accountName', name);
+    await preferences.setString('accountToken', token);
+    _notify();
+  }
+
+  Future<void> clearAccount() async {
+    _accountEmail = '';
+    _accountName = '';
+    _accountToken = '';
+    await preferences.remove('accountEmail');
+    await preferences.remove('accountName');
+    await preferences.remove('accountToken');
+    _notify();
+  }
+
   Future<void> _initialize() async {
+    _accountEmail = preferences.getString('accountEmail') ?? '';
+    _accountName = preferences.getString('accountName') ?? '';
+    _accountToken = preferences.getString('accountToken') ?? '';
     try {
       await _load();
     } on FileSystemException catch (error) {
