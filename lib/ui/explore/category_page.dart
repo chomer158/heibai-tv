@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../age_filters.dart';
 import '../../app_language.dart';
 import '../../explore_feed.dart';
 import '../../models.dart';
@@ -21,7 +22,17 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage> {
   final _search = TextEditingController();
+  final _picked = <String, String>{};
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.explore.tab.id;
+    if (id.startsWith('agef:')) {
+      _picked.addAll(parseAgeFilterSlug(id.substring(5)));
+    }
+  }
 
   @override
   void dispose() {
@@ -77,6 +88,7 @@ class _CategoryPageState extends State<CategoryPage> {
                 : tab.name;
             final main = _filter(mainTabs, labelOf);
             final genres = _filter(genreTabs, (tab) => tab.name);
+            final anime = explore.source?.group == 'anime';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -146,39 +158,83 @@ class _CategoryPageState extends State<CategoryPage> {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),
                     children: [
-                      if (main.isNotEmpty)
-                        FacetRow(
-                          label: tr('分类'),
-                          options: [
-                            for (final tab in main)
-                              FacetOption(tab.id, labelOf(tab)),
-                          ],
-                          selectedId: explore.tab.id,
-                          onSelected: _pick,
-                        ),
-                      if (genres.isNotEmpty)
-                        FacetRow(
-                          label: tr('题材'),
-                          options: [
-                            for (final tab in genres)
-                              FacetOption(tab.id, tab.name),
-                          ],
-                          selectedId: explore.tab.id,
-                          onSelected: _pick,
-                        ),
-                      if (main.isEmpty && genres.isEmpty)
+                      if (anime) ...[
+                        for (final group in ageFilterGroups)
+                          FacetRow(
+                            label: group.label,
+                            options: [
+                              FacetOption('all', tr('全部')),
+                              for (final option in group.options)
+                                FacetOption(option.value, option.name),
+                            ],
+                            selectedId: _picked[group.key] ?? 'all',
+                            onSelected: (value) => setState(() {
+                              if (value == 'all') {
+                                _picked.remove(group.key);
+                              } else {
+                                _picked[group.key] = value;
+                              }
+                            }),
+                          ),
                         Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: Center(
-                            child: Text(
-                              tr('没有找到这个分类'),
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: colors.onSurfaceVariant,
+                          padding: const EdgeInsets.only(top: 18),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: () {
+                                    explore.applyAgeFilter(
+                                      buildAgeFilterSlug(_picked),
+                                      ageFilterSummary(_picked),
+                                    );
+                                    Navigator.pop(context);
+                                  },
+                                  child: Text(tr('应用筛选')),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              TextButton(
+                                onPressed: () => setState(_picked.clear),
+                                child: Text(tr('重置')),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        if (main.isNotEmpty)
+                          FacetRow(
+                            label: tr('分类'),
+                            options: [
+                              for (final tab in main)
+                                FacetOption(tab.id, labelOf(tab)),
+                            ],
+                            selectedId: explore.tab.id,
+                            onSelected: _pick,
+                          ),
+                        if (genres.isNotEmpty)
+                          FacetRow(
+                            label: tr('题材'),
+                            options: [
+                              for (final tab in genres)
+                                FacetOption(tab.id, tab.name),
+                            ],
+                            selectedId: explore.tab.id,
+                            onSelected: _pick,
+                          ),
+                        if (main.isEmpty && genres.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 40),
+                            child: Center(
+                              child: Text(
+                                tr('没有找到这个分类'),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                      ],
                     ],
                   ),
                 ),

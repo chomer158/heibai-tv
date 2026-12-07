@@ -132,6 +132,17 @@ module.exports = {
 
   catalogPage: function (page, category) {
     var p = page || 1;
+    var key = String(category || '');
+    if (key.indexOf('agef:') === 0) {
+      // AGE 自己的多条件筛选：agef:<版本>-<年份>-<首字母>-<类型>-<资源>-<排序>-<页码>-<地区>-<季度>-<状态>
+      var parts = key.slice(5).split('-');
+      if (parts.length >= 7) {
+        parts[6] = String(p);
+        var htmlFiltered = request(SITE + '/catalog/' + parts.join('-'), SITE + '/', false);
+        var filtered = parseCatalogHtml(htmlFiltered);
+        return { items: filtered, hasMore: filtered.length >= 20 };
+      }
+    }
     if (category === 'lianzai' || category === 'wanjie') {
       var html = request(SITE + '/catalog/all-all-all-all-all-' + category + '-' + p, SITE + '/', false);
       var list = parseCatalogHtml(html);

@@ -40,6 +40,7 @@ class ExploreFeed extends ChangeNotifier {
   final LocalStore store;
   SourceCatalog? _catalog;
   CatalogCategory _tab = CatalogCategory.all;
+  CatalogCategory? _ageFilter;
   DramaFeed? _feed;
   final _feeds = <String, DramaFeed>{};
   final _rankings = <String, Map<String, int>>{};
@@ -57,10 +58,12 @@ class ExploreFeed extends ChangeNotifier {
     // 短剧那套题材（穿越/重生/甜宠…）只属于短剧源；
     // 动漫源别再混进来，不然点了只会搜出空列表。
     final showDramaGenres = catalog.source.group.isEmpty;
+    final ageFilter = _ageFilter;
     return [
       if (catalog.recommends) recommendTab,
       all,
       for (final board in catalog.boards) rankingTab(board),
+      if (ageFilter != null && !ageFilter.id.isEmpty) ageFilter,
       ...genres,
       if (showDramaGenres)
         for (final name in dramaGenres) CatalogCategory('q:$name', name),
@@ -101,6 +104,19 @@ class ExploreFeed extends ChangeNotifier {
     if (tab != null) _select(tab);
   }
 
+  /// 应用 AGE 的筛选：slug 是它目录页的地址段，label 给分类栏显示。
+  void applyAgeFilter(String slug, String label) {
+    final tab = CatalogCategory('agef:$slug', label);
+    _ageFilter = tab;
+    _select(tab);
+  }
+
+  /// 清掉筛选，回到「全部」。
+  void clearAgeFilter() {
+    _ageFilter = null;
+    select(CatalogCategory.all.id);
+  }
+
   Future<void> refresh() async {
     final catalog = _catalog;
     if (catalog == null) return;
@@ -116,6 +132,7 @@ class ExploreFeed extends ChangeNotifier {
     unawaited(repository.cancelCatalog());
     unawaited(repository.cancelRecommendations());
     _dropFeeds();
+    _ageFilter = null;
     if (id.isEmpty) {
       _catalog = null;
       return;
