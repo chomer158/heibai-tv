@@ -16,8 +16,10 @@ import '../settings/settings_page.dart';
 import '../settings/source_account_view.dart';
 import '../shell/app_shell.dart';
 import '../users/profile_editor.dart';
+import '../widgets/cover_backdrop.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/glass.dart';
 import '../widgets/group_card.dart';
 import '../widgets/page_header.dart';
 
@@ -151,14 +153,61 @@ class MinePage extends StatelessWidget {
     );
   }
 
+  Widget _follows(BuildContext context, {required int limit}) {
+    const width = 100.0;
+    final favorites = store.favorites.take(limit).toList();
+    if (favorites.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: ProgressPoster.extentFor(context, width),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: favorites.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final drama = favorites[index];
+          return ProgressPoster(
+            drama: drama,
+            width: width,
+            progress: null,
+            caption: tr('在追'),
+            tag: SourceSite.byId(drama.source).name,
+            onTap: () => openPage<void>(
+              context,
+              (_) => DetailPage(store: store, drama: drama),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _phone(BuildContext context) => ListView(
     padding: const EdgeInsets.only(bottom: 24),
     children: [
-      PageHeader(title: tr('我的')),
+      PageHeader(
+        title: tr('我的'),
+        actions: [
+          GlassIconButton(
+            icon: Icons.settings_outlined,
+            tooltip: tr('设置'),
+            size: 36,
+            onPressed: () => _openSettings(context),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: _ProfileHeader(store: store, downloads: downloads),
       ),
+      if (store.favorites.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        SectionHeader(title: tr('正在追')),
+        const SizedBox(height: 6),
+        _follows(context, limit: 12),
+      ],
+      const SizedBox(height: 6),
       SectionHeader(
         title: tr('最近在看'),
         action: tr('全部'),
@@ -192,6 +241,36 @@ class MinePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ProfileHeader(store: store, downloads: downloads),
+            if (store.favorites.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              SectionHeader(
+                title: tr('正在追'),
+                padding: const EdgeInsets.only(left: 4),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: ProgressPoster.extentFor(context, 100),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: store.favorites.take(12).length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final drama = store.favorites.elementAt(index);
+                    return ProgressPoster(
+                      drama: drama,
+                      width: 100,
+                      progress: null,
+                      caption: tr('在追'),
+                      tag: SourceSite.byId(drama.source).name,
+                      onTap: () => openPage<void>(
+                        context,
+                        (_) => DetailPage(store: store, drama: drama),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             _AccountsCard(store: store),
             const SizedBox(height: 16),
@@ -218,7 +297,18 @@ class MinePage extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
-            PageHeader(title: tr('我的')),
+            PageHeader(
+              title: tr('我的'),
+              actions: [
+                GlassIconButton(
+                  icon: Icons.settings_outlined,
+                  tooltip: tr('设置'),
+                  size: 36,
+                  onPressed: () => _openSettings(context),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: split
@@ -411,99 +501,89 @@ class _ProfileHeader extends StatelessWidget {
     final watched = store.history.length;
     final following = store.favorites.length;
     final finished = store.history.where((entry) => entry.finished).length;
-    return FocusRing(
-      radius: 26,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(26),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colors.primary.withValues(alpha: 0.28),
-                colors.surfaceContainer,
-              ],
-            ),
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.45),
-            ),
-          ),
-          child: Stack(
+    final cover = store.history.isNotEmpty ? store.history.first.drama : null;
+    const bannerHeight = 108.0;
+    const avatarSize = 64.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Positioned(
-                right: -34,
-                top: -34,
-                child: Container(
-                  width: 140,
-                  height: 140,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.primary.withValues(alpha: 0.10),
-                  ),
-                ),
+              SizedBox(
+                height: bannerHeight,
+                child: cover == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              colors.primary.withValues(alpha: 0.55),
+                              colors.tertiary.withValues(alpha: 0.35),
+                            ],
+                          ),
+                        ),
+                      )
+                    : CoverBackdrop(
+                        drama: cover,
+                        sigma: 24,
+                        opacity: 0.95,
+                        overlay: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.surface.withValues(alpha: 0),
+                            colors.surface,
+                          ],
+                        ),
+                      ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              Container(
+                color: colors.surface,
+                padding: const EdgeInsets.fromLTRB(20, 40, 20, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _Avatar(name: displayName, seed: profile.id),
-                        const SizedBox(width: 14),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 3,
-                            children: [
-                              Text(
-                                displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                bio,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.35,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                         if (profile.admin)
-                          FocusRing(
-                            radius: 20,
-                            child: IconButton(
-                              tooltip: tr('编辑资料'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => openPage<void>(
-                                context,
-                                (_) => ProfileEditor(store: store),
-                              ),
-                              icon: Icon(
-                                Icons.edit_outlined,
-                                size: 19,
-                                color: colors.onSurfaceVariant,
-                              ),
+                          GlassIconButton(
+                            icon: Icons.edit_outlined,
+                            tooltip: tr('编辑资料'),
+                            size: 32,
+                            onPressed: () => openPage<void>(
+                              context,
+                              (_) => ProfileEditor(store: store),
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 3),
+                    Text(
+                      bio,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.35,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         _Stat(value: '$watched', label: tr('看过')),
@@ -512,24 +592,37 @@ class _ProfileHeader extends StatelessWidget {
                         _Stat(value: '$finished', label: tr('看完')),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => openUsers(context, store),
-                            icon: const Icon(Icons.login_rounded, size: 18),
-                            label: Text(tr('登录 / 切换账号')),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => openUsers(context, store),
+                        icon: const Icon(Icons.login_rounded, size: 18),
+                        label: Text(tr('登录 / 切换账号')),
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-        ),
+          Positioned(
+            left: 20,
+            top: bannerHeight - avatarSize / 2,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.surface,
+              ),
+              child: _Avatar(
+                name: displayName,
+                seed: profile.id,
+                size: avatarSize,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
