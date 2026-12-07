@@ -45,6 +45,42 @@ abstract final class AppTheme {
     );
   }
 
+  /// 玻璃按钮：半透明底、细亮边、按下高光，圆角 16。
+  static ButtonStyle _glassButton(
+    ColorScheme scheme,
+    Brightness brightness, {
+    Color? foreground,
+    double minHeight = 46,
+  }) {
+    final fill = scheme.onSurface.withValues(
+      alpha: brightness == Brightness.dark ? 0.10 : 0.06,
+    );
+    final edge = scheme.onSurface.withValues(
+      alpha: brightness == Brightness.dark ? 0.22 : 0.14,
+    );
+    return ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(0, minHeight)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 20),
+      ),
+      elevation: const WidgetStatePropertyAll(0),
+      backgroundColor: WidgetStatePropertyAll(fill),
+      foregroundColor: WidgetStatePropertyAll(foreground ?? scheme.onSurface),
+      overlayColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.pressed)
+            ? scheme.onSurface.withValues(alpha: 0.12)
+            : null,
+      ),
+      side: WidgetStatePropertyAll(BorderSide(color: edge, width: 1)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
   static ThemeData build(
     Color seed,
     Brightness brightness, {
@@ -108,32 +144,29 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(18),
         ),
       ),
+      // 液态玻璃一档：半透明底 + 细亮边 + 按压高光，全部按钮共用。
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
+        style: _glassButton(scheme, brightness, foreground: scheme.primary),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          side: BorderSide(color: scheme.outlineVariant),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+        style: _glassButton(scheme, brightness),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 40),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+        style: _glassButton(scheme, brightness, minHeight: 40),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStatePropertyAll(
+            scheme.onSurface.withValues(alpha: brightness == Brightness.dark ? 0.10 : 0.06),
           ),
+          foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? scheme.onSurface.withValues(alpha: 0.10)
+                : null,
+          ),
+          shape: const WidgetStatePropertyAll(CircleBorder()),
+          elevation: const WidgetStatePropertyAll(0),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
