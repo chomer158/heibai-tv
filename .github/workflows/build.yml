@@ -2,6 +2,11 @@ name: Build app packages
 
 on:
   workflow_dispatch:
+  inputs:
+    fast:
+      description: 只构建 Android，快速验证
+      type: boolean
+      default: false
 
 permissions:
   contents: read
@@ -179,6 +184,7 @@ jobs:
           retention-days: 14
 
   windows:
+    if: ${{ !inputs.fast }}
     needs: prepare
     runs-on: windows-latest
     timeout-minutes: 45
@@ -211,6 +217,7 @@ jobs:
           retention-days: 14
 
   ios:
+    if: ${{ !inputs.fast }}
     needs: prepare
     runs-on: xcode-27
     timeout-minutes: 60
@@ -245,6 +252,7 @@ jobs:
           retention-days: 14
 
   macos:
+    if: ${{ !inputs.fast }}
     needs: prepare
     continue-on-error: true
     runs-on: macos-latest
@@ -280,6 +288,7 @@ jobs:
           retention-days: 14
 
   linux:
+    if: ${{ !inputs.fast }}
     needs: prepare
     runs-on: ubuntu-22.04
     timeout-minutes: 45
@@ -313,6 +322,7 @@ jobs:
           retention-days: 14
 
   release:
+    if: ${{ always() && needs.prepare.result == 'success' && needs.android.result == 'success' }}
     needs: [checks, prepare, android, windows, ios, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 20
