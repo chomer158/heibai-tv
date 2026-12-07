@@ -2,11 +2,11 @@ name: Build app packages
 
 on:
   workflow_dispatch:
-  inputs:
-    fast:
-      description: 只构建 Android，快速验证
-      type: boolean
-      default: false
+    inputs:
+      fast:
+        description: 只构建 Android，快速验证
+        type: boolean
+        default: false
 
 permissions:
   contents: read
