@@ -1747,6 +1747,41 @@ class LocalStore extends ChangeNotifier {
     await _installBackup(validateBackup(content));
   });
 
+  /// 云同步用：只导出当前账号的收藏 / 追剧 / 观看记录 / 追更检查。
+  Future<Map<String, Object?>> exportRecords() async {
+    await _writes.catchError((Object _) {});
+    final id = _current;
+    return {
+      'version': 1,
+      'savedAt': DateTime.now().toIso8601String(),
+      'history': await _readFile(_userFile(id, 'history')) ?? const <Object?>[],
+      'favorites':
+          await _readFile(_userFile(id, 'favorites')) ?? const <String, Object?>{},
+      'followChecks':
+          await _readFile(_userFile(id, 'followChecks')) ??
+          const <String, Object?>{},
+      'syncMeta':
+          await _readFile(_userFile(id, 'syncMeta')) ?? const <String, Object?>{},
+    };
+  }
+
+  /// 云同步用：把云端那份写回当前账号，然后重新加载。
+  Future<void> importRecords(Map<String, dynamic> data) => _queue(() async {
+    final id = _current;
+    Future<void> put(String name, Object? value) async {
+      if (value == null) return;
+      await _write(_userFile(id, name), value);
+    }
+
+    await put('history', data['history']);
+    await put('favorites', data['favorites']);
+    await put('followChecks', data['followChecks']);
+    await put('syncMeta', data['syncMeta']);
+    await _loadUser();
+    _notify();
+    _notifySync(immediate: true);
+  });
+
   Future<LocalProfile?> _originalAdmin() async {
     Object? records;
     try {
