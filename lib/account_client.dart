@@ -3,7 +3,8 @@ import 'dart:io';
 
 /// 幻想乐园账号的客户端：登录、注册、查我、退出。
 ///
-/// 服务器是 f.huajijiang.app，和黑白搜图共用同一套账号。
+/// 服务器是 f.huajijiang.app，用的就是幻想乐园网站自己的账号。
+/// 在幻想乐园首页登录过的邮箱/QQ 号，这里直接能用。
 /// Cloudflare 那一层会把 Cookie 头吃掉，所以 App 这边统一用
 /// Authorization: Bearer <token>，token 从登录/注册的返回里拿。
 class AccountResult {
