@@ -51,16 +51,24 @@ Future<void> _checkAppUpdateAtStartup(
   final repository = AppScope.of(context).repository;
   final String current;
   final AppUpdate update;
+  var forced = false;
   try {
     current = await currentAppVersion();
-    if (!store.checkUpdates) return;
+    final remote = await DramaSocial.config();
+    forced = remote?['forceUpdate'] == true;
+    if (!forced && !store.checkUpdates) return;
     final latest = await repository.checkUpdate(current);
     if (latest == null) return;
     update = latest;
   } catch (_) {
     return;
   }
-  if (update.version == store.ignoredUpdate || !context.mounted) return;
+  if (!context.mounted) return;
+  if (forced) {
+    await _forceUpdate(context, current, update);
+    return;
+  }
+  if (update.version == store.ignoredUpdate) return;
   final choice = await _askUpdate(context, current, update, manual: false);
   switch (choice) {
     case _UpdateChoice.mute:
@@ -131,15 +139,44 @@ Future<_UpdateChoice?> _askUpdate(
   );
 }
 
+/// 后台把「强制更新」打开后，低于最新版就一直卡在这里，更新完才能用。
+Future<void> _forceUpdate(
+  BuildContext context,
+  String current,
+  AppUpdate update,
+) async {
+  while (context.mounted) {
+    final choice = await showDialog<_UpdateChoice>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.62),
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: _UpdateDialog(
+          current: current,
+          update: update,
+          manual: true,
+          forced: true,
+        ),
+      ),
+    );
+    if (choice != _UpdateChoice.download) return;
+    if (!context.mounted) return;
+    await _installUpdate(context, update);
+  }
+}
+
 class _UpdateDialog extends StatelessWidget {
   const _UpdateDialog({
     required this.current,
     required this.update,
     required this.manual,
+    this.forced = false,
   });
   final String current;
   final AppUpdate update;
   final bool manual;
+  final bool forced;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +220,7 @@ class _UpdateDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tr('发现新版本'),
+                          tr(forced ? '必须更新才能继续用' : '发现新版本'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -244,7 +281,13 @@ class _UpdateDialog extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!manual) ...[
+              if (forced) ...[
+                const SizedBox(height: 12),
+                Text(
+                  tr('这个版本太旧了，更新完才能打开 App。'),
+                  style: smallMuted,
+                ),
+              ] else if (!manual) ...[
                 const SizedBox(height: 14),
                 Text(
                   tr('选「不再提醒」后，可在 设置 › 关于 里重新打开检查更新。'),
@@ -263,14 +306,17 @@ class _UpdateDialog extends StatelessWidget {
                   child: Text(tr('立即更新')),
                 ),
               ),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 44,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context, _UpdateChoice.dismiss),
-                  child: Text(tr('稍后再说')),
+              if (!forced) ...[
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 44,
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.pop(context, _UpdateChoice.dismiss),
+                    child: Text(tr('稍后再说')),
+                  ),
                 ),
-              ),
+              ],
               if (!manual) ...[
                 Divider(
                   height: 20,
