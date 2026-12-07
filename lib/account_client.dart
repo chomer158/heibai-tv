@@ -13,6 +13,8 @@ class AccountResult {
     this.email = '',
     this.name = '',
     this.token = '',
+    this.data,
+    this.updatedAt = 0,
   });
 
   final bool ok;
@@ -20,6 +22,8 @@ class AccountResult {
   final String email;
   final String name;
   final String token;
+  final Map<String, dynamic>? data;
+  final int updatedAt;
 
   String get displayName => name.isNotEmpty ? name : email;
 }
@@ -97,6 +101,80 @@ class AccountClient {
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<AccountResult> uploadSync(
+    String token,
+    Map<String, dynamic> data,
+  ) async {
+    final client = HttpClient();
+    try {
+      final request = await client.putUrl(Uri.parse('$baseUrl/api/sync'));
+      request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'data': data}));
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      final parsed = _decode(text);
+      if (response.statusCode == 200 && parsed['ok'] == true) {
+        return AccountResult(
+          ok: true,
+          updatedAt: (parsed['updatedAt'] as num?)?.toInt() ?? 0,
+        );
+      }
+      return AccountResult(
+        error: _errorOf(parsed, response.statusCode),
+      );
+    } on SocketException {
+      return const AccountResult(error: '连不上服务器，检查一下网络');
+    } catch (error) {
+      return AccountResult(error: _message(null, extra: '$error'));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<AccountResult> downloadSync(String token) async {
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(Uri.parse('$baseUrl/api/sync'));
+      request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      final parsed = _decode(text);
+      if (response.statusCode == 200 && parsed['ok'] == true) {
+        final data = parsed['data'];
+        return AccountResult(
+          ok: true,
+          data: data is Map<String, dynamic> ? data : null,
+          updatedAt: (parsed['updatedAt'] as num?)?.toInt() ?? 0,
+        );
+      }
+      return AccountResult(error: _errorOf(parsed, response.statusCode));
+    } on SocketException {
+      return const AccountResult(error: '连不上服务器，检查一下网络');
+    } catch (error) {
+      return AccountResult(error: _message(null, extra: '$error'));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Map<String, dynamic> _decode(String text) {
+    if (text.isEmpty) return const {};
+    try {
+      final value = jsonDecode(text);
+      return value is Map<String, dynamic> ? value : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  String _errorOf(Map<String, dynamic> parsed, int status) {
+    final message = '${parsed['error'] ?? ''}'.trim();
+    return message.isNotEmpty ? message : _message(status);
   }
 
   Future<AccountResult> _post(String path, Map<String, String> body) async {
