@@ -596,6 +596,10 @@ class _DetailPageState extends State<DetailPage> {
                           padding: const EdgeInsets.only(top: 10),
                           child: _enter(2, tags),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: _enter(4, _rating(context, m, drama)),
+                      ),
                       if (drama.description.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -1268,6 +1272,47 @@ class _DetailPageState extends State<DetailPage> {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _rating(BuildContext context, dynamic m, Drama drama) {
+    final colors = Theme.of(context).colorScheme;
+    final key = 'rating:${drama.source}:${drama.id}';
+    final value = widget.store.preferences.getInt(key) ?? 0;
+    return Row(
+      children: [
+        Text(
+          tr('我的评分'),
+          style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(width: 8),
+        for (var i = 1; i <= 5; i++)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              final next = i == value ? 0 : i;
+              await widget.store.preferences.setInt(key, next);
+              if (mounted) setState(() {});
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: Icon(
+                i <= value ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 23,
+                color: i <= value
+                    ? const Color(0xFFFFC24B)
+                    : colors.outline.withValues(alpha: 0.7),
+              ),
+            ),
+          ),
+        if (value > 0) ...[
+          const SizedBox(width: 4),
+          Text(
+            '$value.0',
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }
