@@ -25,10 +25,20 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   unawaited(repository.updateBundledModules().catchError((_) => false));
   if (store.shareUsage) {
     unawaited(() async {
+      final String current;
       try {
-        final current = await currentAppVersion();
-        await repository.reportUsage(current);
+        current = await currentAppVersion();
+      } catch (_) {
+        return;
+      }
+      // 版本/启动上报和匿名使用统计各报各的：统计那一步要 POST 到静态更新
+      // 服务器，永远 405，以前它一失败就把后面的版本上报一起跳过了，
+      // 后台的启动次数和版本分布一直是 0。
+      try {
         await DramaSocial.reportLaunch(version: current);
+      } catch (_) {}
+      try {
+        await repository.reportUsage(current);
       } catch (_) {}
     }());
   }
