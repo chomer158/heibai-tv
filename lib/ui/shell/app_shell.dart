@@ -12,6 +12,7 @@ import '../../follow_updater.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../../remote_config.dart';
+import '../../remote_sources.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
 import '../home/home_page.dart';
@@ -157,6 +158,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         await offerRestoredModules(context, widget.store);
       } catch (_) {}
       await RemoteConfig.load();
+      if (mounted) {
+        final repository = AppScope.of(context).repository;
+        unawaited(syncRemoteSources(repository, widget.store));
+      }
     if (mounted) await runStartupChecks(context, widget.store);
       if (mounted) await showFirstRunGuide(context, widget.store);
     });

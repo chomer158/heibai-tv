@@ -1,0 +1,126 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'core_bridge.dart';
+import 'local_store.dart';
+import 'source_modules.dart';
+
+/// 后台（f.huajijiang.app/ds）维护的站源列表。
+///
+/// 后台每加一个站源，App 启动时会自动安装/更新；后台关掉的源，App 会停用。
+/// 拿不到列表时静默跳过，不影响正常看剧。
+class RemoteSourceEntry {
+  const RemoteSourceEntry({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.url,
+    required this.enabled,
+    this.adult = false,
+  });
+
+  factory RemoteSourceEntry.fromJson(Map<String, dynamic> json) =>
+      RemoteSourceEntry(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        version: json['version'] as String? ?? '',
+        url: json['url'] as String? ?? '',
+        enabled: json['enabled'] != false,
+        adult: json['adult'] == true,
+      );
+
+  final String id;
+  final String name;
+  final String version;
+  final String url;
+  final bool enabled;
+  final bool adult;
+}
+
+class RemoteSources {
+  static const String endpoint = 'https://f.huajijiang.app/ds/sources';
+  static const Duration _timeout = Duration(seconds: 8);
+
+  static List<RemoteSourceEntry> _items = const [];
+
+  static bool loaded = false;
+
+  static List<RemoteSourceEntry> get items => _items;
+
+  static Future<void> load() async {
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = _timeout;
+      final request = await client
+          .getUrl(Uri.parse(endpoint))
+          .timeout(_timeout);
+      request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      final response = await request.close().timeout(_timeout);
+      if (response.statusCode != 200) return;
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 10));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) return;
+      final rows = decoded['sources'];
+      if (rows is! List) return;
+      _items = [
+        for (final row in rows)
+          if (row is Map) RemoteSourceEntry.fromJson(Map<String, dynamic>.from(row)),
+      ];
+      loaded = true;
+    } catch (_) {
+      // 拿不到就保持原样
+    } finally {
+      client?.close(force: true);
+    }
+  }
+}
+
+/// 按后台列表对齐本机站源：缺的装上、旧版本的更新、关掉的停用。
+Future<void> syncRemoteSources(AppRepository repository, LocalStore store) async {
+  if (store.locked || !store.profile.admin) return;
+  await RemoteSources.load();
+  final entries = RemoteSources.items;
+  if (entries.isEmpty) return;
+
+  final List<SourceModule> installed;
+  try {
+    installed = await repository.modules();
+  } catch (_) {
+    return;
+  }
+  final current = {for (final module in installed) module.id: module};
+
+  for (final entry in entries) {
+    if (entry.id.isEmpty) continue;
+    if (!entry.enabled) {
+      final module = current[entry.id];
+      if (module != null && store.sourceEnabled(entry.id)) {
+        try {
+          await store.setSourceEnabled(entry.id, false);
+        } catch (_) {}
+      }
+      continue;
+    }
+    if (entry.url.isEmpty) continue;
+    final module = current[entry.id];
+    if (module != null &&
+        module.error.isEmpty &&
+        !isNewerModuleVersion(entry.version, module.version)) {
+      continue;
+    }
+    try {
+      final prepared = await repository.prepareModule(url: entry.url);
+      final id = await repository.installModule(prepared.token);
+      if (!store.sourceEnabled(id)) {
+        try {
+          await store.setSourceEnabled(id, true);
+        } catch (_) {}
+      }
+    } catch (_) {
+      // 单个源失败不影响其它源
+    }
+  }
+}
