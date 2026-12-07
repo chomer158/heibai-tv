@@ -3,18 +3,31 @@ var API = 'https://api.agedm.io/v2';
 var SITE = 'https://www.agedm.io';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36';
 
-var categories = [
+var CATEGORIES = [
   { id: 'all', name: '全部' },
   { id: 'lianzai', name: '连载' },
   { id: 'wanjie', name: '完结' },
 ];
 
-function fetchText(url, referer) {
-  return host.fetchText({
+function request(url, referer, asJson) {
+  var response = host.fetch({
+    method: 'GET',
     url: url,
-    referer: referer || SITE + '/',
-    headers: { 'user-agent': UA },
+    headers: {
+      'User-Agent': UA,
+      Accept: asJson ? 'application/json' : 'text/html,application/xhtml+xml',
+      Referer: referer || SITE + '/',
+    },
+    timeoutMs: 25000,
+    anyStatus: true,
+    limit: 8 * 1024 * 1024,
   });
+  if (response.status !== 200) throw new Error('AGE 接口 ' + response.status);
+  var body = String(response.body || '');
+  if (!asJson) return body;
+  var start = body.indexOf('{');
+  if (start < 0) throw new Error('AGE 返回的不是 JSON');
+  return JSON.parse(body.slice(start));
 }
 
 function decodeEntities(text) {
@@ -80,9 +93,7 @@ function parseCatalogHtml(html) {
 }
 
 function apiDetail(sourceId) {
-  var body = fetchText(API + '/detail/' + encodeURIComponent(sourceId), 'https://m.agedm.io/');
-  if (!body) throw new Error('AGE 详情为空');
-  return JSON.parse(body);
+  return request(API + '/detail/' + encodeURIComponent(sourceId), 'https://m.agedm.io/', true);
 }
 
 function pickLine(playlists) {
@@ -109,29 +120,31 @@ function pickLine(playlists) {
 }
 
 module.exports = {
-  categories: function () {
-    return categories;
+  source: 'agedm',
+
+  validCategory: function (category) {
+    return category === '' || category === 'all' || category === 'lianzai' || category === 'wanjie';
   },
 
-  catalog: function (category, page) {
+  categories: function () {
+    return CATEGORIES;
+  },
+
+  catalogPage: function (page, category) {
     var p = page || 1;
     if (category === 'lianzai' || category === 'wanjie') {
-      var html = fetchText(
-        SITE + '/catalog/all-all-all-all-all-' + category + '-' + p,
-        SITE + '/'
-      );
+      var html = request(SITE + '/catalog/all-all-all-all-all-' + category + '-' + p, SITE + '/', false);
       var list = parseCatalogHtml(html);
       return { items: list, hasMore: list.length >= 20 };
     }
-    var body = fetchText(API + '/catalog?page=' + p, 'https://m.agedm.io/');
-    var data = JSON.parse(body);
+    var data = request(API + '/catalog?page=' + p, 'https://m.agedm.io/', true);
     var items = fromVideos(data.videos || []);
     return { items: items, hasMore: items.length >= 20 };
   },
 
-  search: function (keyword, page) {
-    var url = API + '/search?page=' + (page || 1) + '&query=' + encodeURIComponent(keyword || '');
-    var data = JSON.parse(fetchText(url, 'https://m.agedm.io/'));
+  search: function (page, query) {
+    var url = API + '/search?page=' + (page || 1) + '&query=' + encodeURIComponent(query || '');
+    var data = request(url, 'https://m.agedm.io/', true);
     var rows = data.data || data.list || [];
     var items = fromVideos(rows);
     return { items: items, hasMore: items.length > 0 };
@@ -145,12 +158,12 @@ module.exports = {
     var list = line ? playlists[line] : [];
     var chapters = [];
     for (var i = 0; i < list.length; i++) {
-      var entry = list[i];
+      var entry = list[i] || [];
       chapters.push({
-        id: String(sourceId) + '|' + line + '|' + i,
+        id: host.chapterId(sourceId, String(i + 1)),
         source: host.source,
-        title: entry[0] || String(i + 1),
-        currentEpisode: i + 1,
+        title: String(entry[0] || (i + 1)),
+        index: i + 1,
       });
     }
     var tags = [];
@@ -168,15 +181,14 @@ module.exports = {
   },
 
   resolveMedia: function (task) {
-    var chapterId = task && task.chapter && task.chapter.id ? String(task.chapter.id) : '';
-    var parts = chapterId.split('|');
-    if (parts.length < 3) throw new Error('AGE 分集信息无效');
-    var sourceId = parts[0];
-    var line = parts[1];
-    var index = parseInt(parts[2], 10) || 0;
+    var sourceId = String((task && task.dramaId) || '').split(':').pop();
+    var chapterId = String((task && task.chapter && task.chapter.id) || '');
+    var index = parseInt(chapterId.split(':').pop(), 10) || 0;
+    if (!sourceId || !(index >= 1)) throw new Error('AGE 分集信息无效');
     var data = apiDetail(sourceId);
     var playlists = (data.video && data.video.playlists) || {};
-    var entry = (playlists[line] || [])[index];
+    var line = pickLine(playlists);
+    var entry = line ? (playlists[line] || [])[index - 1] : null;
     if (!entry || !entry[1]) throw new Error('AGE 播放地址缺失');
     var code = String(entry[1]);
     if (/^https?:\/\//.test(code) && /\.m3u8/.test(code)) {
@@ -187,7 +199,7 @@ module.exports = {
       'https://m3u8.wuzhoupai.com:8443/?url=' + encodeURIComponent(code),
     ];
     for (var i = 0; i < resolvers.length; i++) {
-      var body = fetchText(resolvers[i], SITE + '/');
+      var body = request(resolvers[i], SITE + '/', false);
       var found = String(body || '').match(/https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*/);
       if (found) return { url: found[0], referer: SITE + '/' };
     }
