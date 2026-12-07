@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../account_client.dart';
 import '../../app_language.dart';
 import '../../local_profiles.dart';
 import '../../local_store.dart';
@@ -7,9 +8,7 @@ import '../widgets/group_card.dart';
 import 'user_editor.dart';
 import 'users_view.dart';
 
-/// 登录页：用本机账号登录（账号名 + 密码），也可以直接点账号切过去。
-///
-/// 这版没有云端账号，账号就存在这台设备上；换设备要走备份导出。
+/// 登录页：上面是幻想乐园账号（云端），下面是这台设备上的本机账号。
 class SwitchUserPage extends StatefulWidget {
   const SwitchUserPage({super.key, required this.store});
   final LocalStore store;
@@ -24,12 +23,203 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
   bool _busy = false;
   String? _error;
 
+  final _acct = TextEditingController();
+  final _acctPass = TextEditingController();
+  final _acctNick = TextEditingController();
+  final _account = AccountClient();
+  bool _accountBusy = false;
+  String? _accountError;
+
   @override
   void dispose() {
     _name.dispose();
     _pin.dispose();
+    _acct.dispose();
+    _acctPass.dispose();
+    _acctNick.dispose();
     super.dispose();
   }
+
+  // ---------- 幻想乐园账号 ----------
+
+  Future<void> _accountLogin() async {
+    final account = _acct.text.trim();
+    if (account.isEmpty || _acctPass.text.isEmpty) {
+      setState(() => _accountError = tr('账号和密码都要填'));
+      return;
+    }
+    setState(() {
+      _accountBusy = true;
+      _accountError = null;
+    });
+    final result = await _account.login(account, _acctPass.text);
+    await _applyAccount(result);
+  }
+
+  Future<void> _accountRegister() async {
+    final account = _acct.text.trim();
+    if (account.isEmpty || _acctPass.text.isEmpty) {
+      setState(() => _accountError = tr('账号和密码都要填'));
+      return;
+    }
+    if (account.indexOf('@') < 0) {
+      setState(() => _accountError = tr('注册要填完整邮箱，比如 123456@qq.com'));
+      return;
+    }
+    final nick = _acctNick.text.trim().isEmpty
+        ? account.split('@').first
+        : _acctNick.text.trim();
+    setState(() {
+      _accountBusy = true;
+      _accountError = null;
+    });
+    final result = await _account.register(account, _acctPass.text, nick);
+    await _applyAccount(result);
+  }
+
+  Future<void> _applyAccount(AccountResult result) async {
+    if (!mounted) return;
+    if (result.ok) {
+      await widget.store.saveAccount(
+        email: result.email,
+        name: result.displayName,
+        token: result.token,
+      );
+      if (!mounted) return;
+      setState(() {
+        _accountBusy = false;
+        _accountError = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('已登录幻想乐园：{0}', [result.displayName]))),
+      );
+    } else {
+      setState(() {
+        _accountBusy = false;
+        _accountError = result.error;
+      });
+    }
+  }
+
+  Future<void> _accountLogout() async {
+    setState(() => _accountBusy = true);
+    await _account.logout(widget.store.accountToken);
+    await widget.store.clearAccount();
+    if (!mounted) return;
+    setState(() {
+      _accountBusy = false;
+      _accountError = null;
+    });
+  }
+
+  Widget _accountCard(ColorScheme colors) {
+    if (widget.store.accountSignedIn) {
+      final avatar = widget.store.accountName.isEmpty
+          ? '?'
+          : widget.store.accountName.substring(0, 1);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primary,
+              child: Text(avatar, style: TextStyle(color: colors.onPrimary)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.store.accountName,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    widget.store.accountEmail,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            OutlinedButton(
+              onPressed: _accountBusy ? null : _accountLogout,
+              child: Text(tr('退出登录')),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _acct,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: tr('邮箱 / QQ号'),
+              hintText: tr('123456@qq.com 或直接填 QQ 号'),
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _acctPass,
+            obscureText: true,
+            onSubmitted: (_) => _accountLogin(),
+            decoration: InputDecoration(
+              labelText: tr('密码'),
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _acctNick,
+            decoration: InputDecoration(
+              labelText: tr('昵称（注册时用，可不填）'),
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          if (_accountError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _accountError!,
+              style: TextStyle(fontSize: 12.5, color: colors.error),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _accountBusy ? null : _accountLogin,
+                  child: Text(_accountBusy ? tr('稍等…') : tr('登录')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _accountBusy ? null : _accountRegister,
+                  child: Text(tr('注册新账号')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- 本机账号 ----------
 
   Future<void> _login() async {
     final name = _name.text.trim();
@@ -91,12 +281,30 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               Text(
-                tr('用账号登录'),
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                tr('幻想乐园账号'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
-                tr('账号存在这台设备上，不联网；换手机要先导出备份。'),
+                tr('和黑白搜图同一套账号，登录后换手机也能用。'),
+                style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 14),
+              GroupCard(children: [_accountCard(colors)]),
+              const SizedBox(height: 22),
+              Text(
+                tr('本机账号'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('本机账号只在这台设备上，不联网；换手机要先导出备份。'),
                 style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 14),
@@ -167,7 +375,8 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
                       current: profile.id == current,
                       onTap: profile.id == current
                           ? null
-                          : () => switchToProfile(context, widget.store, profile),
+                          : () =>
+                                switchToProfile(context, widget.store, profile),
                     ),
                 ],
               ),
