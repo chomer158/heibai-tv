@@ -26,6 +26,7 @@ import '../modules/module_install.dart';
 import '../widgets/bar_button.dart';
 import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
+import '../widgets/glass.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/source_bar.dart';
 
@@ -419,14 +420,12 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 ? null
                 : HideOnScroll(
                     alignment: Alignment.topCenter,
-                    child: NavigationBar(
-                      height: 72,
+                    child: GlassBottomBar(
                       selectedIndex: tabs.indexOf(_tab),
-                      onDestinationSelected: (index) => _tap(tabs[index]),
+                      onSelect: (index) => _tap(tabs[index]),
                       destinations: [
                         for (final tab in tabs)
-                          NavigationDestination(
-                            key: ValueKey('nav-${tab.name}'),
+                          GlassNavDestination(
                             icon: _badged(tab, Icon(tab.icon)),
                             selectedIcon: _badged(tab, Icon(tab.selectedIcon)),
                             label: tab.label,
