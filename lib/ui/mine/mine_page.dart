@@ -78,11 +78,6 @@ class MinePage extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
     children: [
-      _Entry(
-        icon: Icons.login_rounded,
-        title: tr('登录 / 切换账号'),
-        onTap: () => openUsers(context, store),
-      ),
       if (store.canDownload)
         _Entry(
           icon: Icons.download_rounded,
@@ -594,19 +589,6 @@ class _ProfileHeader extends StatelessWidget {
                         _Stat(value: '$finished', label: tr('看完')),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => openUsers(context, store),
-                        icon: const Icon(Icons.login_rounded, size: 18),
-                        label: Text(
-                          store.accountSignedIn
-                              ? tr('幻想乐园 · {0}', [store.accountName])
-                              : tr('登录 / 切换账号'),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -745,7 +727,11 @@ class _AccountsCard extends StatelessWidget {
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
             leading: _Avatar(name: name, seed: profile.id, size: 40),
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(tr('本机账号 · 登录或切换都在这里')),
+            subtitle: Text(
+              store.accountSignedIn
+                  ? tr('幻想乐园 · {0}', [store.accountName])
+                  : tr('本机账号 · 点这里登录或切换'),
+            ),
             trailing: FocusRing(
               radius: 20,
               child: FilledButton.tonal(
@@ -755,7 +741,7 @@ class _AccountsCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   textStyle: const TextStyle(fontSize: 13),
                 ),
-                child: Text(tr('登录 / 切换')),
+                child: Text(store.accountSignedIn ? tr('账号') : tr('登录')),
               ),
             ),
           ),
@@ -780,17 +766,7 @@ class _AccountsCard extends StatelessWidget {
                 ),
               ),
             ),
-        ] else
-          ListTile(
-            minTileHeight: 64,
-            contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            leading: Icon(
-              Icons.account_circle_outlined,
-              color: colors.onSurfaceVariant,
-            ),
-            title: Text(tr('站源账号')),
-            subtitle: Text(tr('安装支持账号的站源后，可以在这里登录')),
-          ),
+        ],
       ],
     );
   }
