@@ -129,21 +129,6 @@ class _AdCard extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 10,
-            top: 10,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                tr('广告'),
-                style: const TextStyle(color: Colors.white, fontSize: 10.5),
-              ),
-            ),
-          ),
-          Positioned(
             left: 16,
             right: 16,
             bottom: 12,
