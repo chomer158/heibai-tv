@@ -106,7 +106,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => AppShellState();
 }
 
-class AppShellState extends State<AppShell> {
+class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _navigators = [
     for (final _ in AppTab.values) GlobalKey<NavigatorState>(),
   ];
@@ -125,6 +125,7 @@ class AppShellState extends State<AppShell> {
   var _headerFocused = false;
   FocusNode? _lastFocus;
   Timer? _exitWindow;
+  Timer? _updateTimer;
   DownloadOverview? _downloads;
   DownloadConverter? _converter;
   MergeQueue? _merges;
@@ -143,7 +144,12 @@ class AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_followFocus);
+    _updateTimer = Timer.periodic(
+      const Duration(minutes: 10),
+      (_) => checkUpdatePeriodically(context, widget.store),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       startBackgroundStartupTasks(context, widget.store);
@@ -176,7 +182,16 @@ class AppShellState extends State<AppShell> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      checkUpdatePeriodically(context, widget.store);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateTimer?.cancel();
     FocusManager.instance.removeListener(_followFocus);
     for (final node in _tabFocus) {
       node.dispose();
