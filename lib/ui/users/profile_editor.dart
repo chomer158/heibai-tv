@@ -74,6 +74,47 @@ class _ProfileEditorState extends State<ProfileEditor> {
     }
   }
 
+  Future<void> _pickBanner() async {
+    if (_busy) return;
+    PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      );
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message ?? '$error');
+      return;
+    }
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return;
+    final lower = file.name.toLowerCase();
+    final ext = lower.endsWith('.png')
+        ? 'png'
+        : lower.endsWith('.webp')
+        ? 'webp'
+        : 'jpg';
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.store.saveBanner(bytes, ext: ext);
+      if (mounted) setState(() {});
+    } catch (failure) {
+      if (mounted) {
+        setState(() {
+          _error = failure is StateError ? failure.message : '$failure';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   void dispose() {
     _name
@@ -139,7 +180,16 @@ class _ProfileEditorState extends State<ProfileEditor> {
             avatar: widget.store.avatarFile(profile),
             onChangeAvatar: _busy ? null : _pickAvatar,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _busy ? null : _pickBanner,
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: Text(tr('换主页背景')),
+            ),
+          ),
+          const SizedBox(height: 8),
           GroupCard(
             children: [
               Padding(
