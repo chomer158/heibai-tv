@@ -30,12 +30,12 @@ class FollowPage extends StatefulWidget {
   const FollowPage({
     super.key,
     required this.store,
-    required this.entryFocus,
-    required this.onExitUp,
+    this.entryFocus,
+    this.onExitUp,
   });
   final LocalStore store;
-  final FocusNode entryFocus;
-  final VoidCallback onExitUp;
+  final FocusNode? entryFocus;
+  final VoidCallback? onExitUp;
 
   @override
   State<FollowPage> createState() => _FollowPageState();
@@ -55,17 +55,19 @@ class _FollowPageState extends State<FollowPage> {
     super.dispose();
   }
 
-  void _keepFocus(FocusNode target) =>
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !AppScope.of(context).television) return;
-        final focused = FocusManager.instance.primaryFocus;
-        if (focused != null && focused is! FocusScopeNode) return;
-        if (target.context?.mounted ?? false) {
-          revealFocus(target);
-        } else {
-          widget.onExitUp();
-        }
-      });
+  void _keepFocus(FocusNode? target) {
+    if (target == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !AppScope.of(context).television) return;
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused != null && focused is! FocusScopeNode) return;
+      if (target.context?.mounted ?? false) {
+        revealFocus(target);
+      } else {
+        widget.onExitUp?.call();
+      }
+    });
+  }
 
   void _startEditing() {
     setState(() => _selection = {});
@@ -425,7 +427,7 @@ class _FollowPageState extends State<FollowPage> {
       final moved = FocusManager.instance.primaryFocus?.focusInDirection(
         TraversalDirection.up,
       );
-      if (moved != true) widget.onExitUp();
+      if (moved != true) widget.onExitUp?.call();
       return KeyEventResult.handled;
     },
     child: Scaffold(

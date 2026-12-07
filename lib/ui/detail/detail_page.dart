@@ -628,7 +628,12 @@ class _DetailPageState extends State<DetailPage> {
                   child: _seasonRow(details, m),
                 ),
               ),              SliverToBoxAdapter(
-                child: DramaSocialCard(dramaId: details.drama.id),
+                child: DramaSocialCard(
+                  drama: details.drama,
+                  name: widget.store.profile.name.trim().isEmpty
+                      ? '我'
+                      : widget.store.profile.name.trim(),
+                ),
               ),
             if (details.episodes.isEmpty)
               SliverFillRemaining(

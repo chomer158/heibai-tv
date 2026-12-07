@@ -13,6 +13,7 @@ import '../app_scope.dart';
 import '../collections/collections_page.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
+import '../follow/follow_page.dart';
 import '../history/history_page.dart';
 import '../settings/settings_page.dart';
 import '../settings/source_account_view.dart';
@@ -63,6 +64,9 @@ class MinePage extends StatelessWidget {
   void _openCollections(BuildContext context) =>
       openPage<void>(context, (_) => CollectionsPage(store: store));
 
+  void _openFollow(BuildContext context) =>
+      openPage<void>(context, (_) => FollowPage(store: store));
+
   void _openDownloads(BuildContext context) => openPage<void>(
     context,
     (_) => DownloadsPage(
@@ -82,6 +86,11 @@ class MinePage extends StatelessWidget {
         Icons.collections_bookmark_outlined,
         tr('我的合集'),
         () => _openCollections(context),
+      ),
+      (
+        Icons.bookmark_border_rounded,
+        tr('追剧'),
+        () => _openFollow(context),
       ),
       (Icons.history_rounded, tr('观看历史'), () => _openHistory(context)),
       if (store.canDownload)
@@ -111,6 +120,11 @@ class MinePage extends StatelessWidget {
         icon: Icons.collections_bookmark_outlined,
         title: tr('我的合集'),
         onTap: () => _openCollections(context),
+      ),
+      _Entry(
+        icon: Icons.bookmark_border_rounded,
+        title: tr('我的追剧'),
+        onTap: () => _openFollow(context),
       ),
       _Entry(
         icon: Icons.settings_outlined,

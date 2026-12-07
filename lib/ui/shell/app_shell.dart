@@ -19,9 +19,9 @@ import '../explore/explore_page.dart';
 import '../home/home_page.dart';
 import '../explore/source_actions.dart';
 import 'first_run_guide.dart';
-import '../follow/follow_page.dart';
 import '../history/history_page.dart';
 import '../mine/mine_page.dart';
+import '../plaza/plaza_page.dart';
 import '../update_prompt.dart';
 import '../modules/module_install.dart';
 import '../widgets/bar_button.dart';
@@ -34,7 +34,7 @@ import '../widgets/source_bar.dart';
 enum AppTab {
   home('首页', Icons.home_outlined, Icons.home_rounded),
   explore('发现', Icons.explore_outlined, Icons.explore),
-  follow('追剧', Icons.bookmark_border_rounded, Icons.bookmark_rounded),
+  plaza('广场', Icons.groups_2_outlined, Icons.groups_2_rounded),
   history('历史', Icons.history_rounded, Icons.history_rounded),
   mine('我的', Icons.person_outline_rounded, Icons.person_rounded);
 
@@ -115,7 +115,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   ];
   final _tabFocus = [for (final _ in AppTab.values) FocusNode()];
   final _tabScrolls = [for (final _ in AppTab.values) ScrollController()];
-  final _followEntry = FocusNode();
   final _mineEntry = FocusNode();
   final _header = FocusNode();
   final _televisionTabs = GlobalKey();
@@ -124,7 +123,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _barsShown = ValueNotifier(true);
   final _scrollClock = Stopwatch()..start();
   var _scrollVelocity = VelocityTracker.withKind(PointerDeviceKind.touch);
-  late var _tab = widget.store.canBrowse ? AppTab.home : AppTab.follow;
+  late var _tab = widget.store.canBrowse ? AppTab.home : AppTab.mine;
   var _headerFocused = false;
   FocusNode? _lastFocus;
   Timer? _exitWindow;
@@ -211,7 +210,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     for (final scroll in _tabScrolls) {
       scroll.dispose();
     }
-    _followEntry.dispose();
     _mineEntry.dispose();
     _header.dispose();
     _barsShown.dispose();
@@ -230,7 +228,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         AppTab.explore => widget.store.canBrowse,
         AppTab.history =>
           widget.store.historyTab && !AppScope.of(context).television,
-        AppTab.follow || AppTab.mine => true,
+        AppTab.plaza || AppTab.mine => true,
       })
         tab,
   ];
@@ -342,11 +340,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget _root(AppTab tab) => switch (tab) {
     AppTab.home => HomePage(store: widget.store),
     AppTab.explore => ExplorePage(key: _explore, store: widget.store),
-    AppTab.follow => FollowPage(
-      store: widget.store,
-      entryFocus: _followEntry,
-      onExitUp: _tabFocus[AppTab.follow.index].requestFocus,
-    ),
+    AppTab.plaza => PlazaPage(store: widget.store),
     AppTab.history => HistoryPage(store: widget.store, root: true),
     AppTab.mine => MinePage(
       store: widget.store,
@@ -458,8 +452,8 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           setState(() => _headerFocused = focused),
                       onKeyEvent: (_, event) {
                         final entry = switch (_tab) {
-                          AppTab.follow => _followEntry,
                           AppTab.mine => _mineEntry,
+                          AppTab.plaza ||
                           AppTab.explore ||
                           AppTab.history ||
                           AppTab.home => null,

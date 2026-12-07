@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../app_language.dart';
+import '../../drama_plaza.dart';
 import '../../drama_social.dart';
+import '../../models.dart';
 
 /// 详情页底部的赞 + 评论区。
 class DramaSocialCard extends StatefulWidget {
-  const DramaSocialCard({super.key, required this.dramaId});
+  const DramaSocialCard({
+    super.key,
+    required this.drama,
+    this.name = '我',
+  });
 
-  final String dramaId;
+  final Drama drama;
+  final String name;
 
   @override
   State<DramaSocialCard> createState() => _DramaSocialCardState();
@@ -19,6 +27,7 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
   bool _likeBusy = false;
   bool _loading = true;
   bool _sending = false;
+  bool _sharing = false;
   List<Map<String, dynamic>> _comments = const [];
 
   @override
@@ -34,8 +43,8 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
   }
 
   Future<void> _load() async {
-    final state = await DramaSocial.likeState(widget.dramaId);
-    final list = await DramaSocial.comments(widget.dramaId);
+    final state = await DramaSocial.likeState(widget.drama.id);
+    final list = await DramaSocial.comments(widget.drama.id);
     if (!mounted) return;
     setState(() {
       if (state != null) {
@@ -56,7 +65,7 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
       _likes += _liked ? 1 : -1;
       if (_likes < 0) _likes = 0;
     });
-    final state = await DramaSocial.toggleLike(widget.dramaId);
+    final state = await DramaSocial.toggleLike(widget.drama.id);
     if (!mounted) return;
     setState(() {
       _likeBusy = false;
@@ -72,7 +81,7 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     final error = await DramaSocial.post(
-      widget.dramaId,
+      widget.drama.id,
       name: '我',
       text: text,
     );
@@ -86,11 +95,79 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
     }
     _input.clear();
     FocusScope.of(context).unfocus();
-    final list = await DramaSocial.comments(widget.dramaId);
+    final list = await DramaSocial.comments(widget.drama.id);
     if (!mounted) return;
     setState(() {
       _comments = list;
       _sending = false;
+    });
+  }
+
+  Future<void> _share() async {
+    final note = await _askNote();
+    if (note == null || _sharing) return;
+    setState(() => _sharing = true);
+    final error = await DramaPlaza.share(
+      dramaId: widget.drama.id,
+      title: widget.drama.title,
+      cover: widget.drama.cover,
+      source: widget.drama.source,
+      note: note,
+      name: widget.name,
+    );
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? tr('已分享到广场'))),
+    );
+  }
+
+  Future<String?> _askNote() {
+    final input = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('分享到广场')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('说一句推荐语，广场里别人也看得见'),
+              style: const TextStyle(fontSize: 13, height: 1.5),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: input,
+              autofocus: true,
+              maxLength: 60,
+              minLines: 2,
+              maxLines: 3,
+              style: const TextStyle(fontSize: 14),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: tr('比如：这部三集就上头'),
+                hintStyle: const TextStyle(fontSize: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(null),
+            child: Text(tr('算了')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(input.text.trim()),
+            child: Text(tr('发出去')),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) => input.dispose());
     });
   }
 
@@ -148,8 +225,28 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
               ),
               const Spacer(),
               Text(
-                _comments.isEmpty ? '还没有评论' : '${_comments.length} 条评论',
+                _comments.isEmpty ? tr('还没有评论') : tr('{0} 条评论', [_comments.length]),
                 style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                onPressed: _sharing ? null : _share,
+                icon: _sharing
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send_rounded, size: 15),
+                label: Text(
+                  tr('分享到广场'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                ),
               ),
             ],
           ),
