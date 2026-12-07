@@ -108,7 +108,7 @@ function pickLine(playlists) {
   return best;
 }
 
-host.register({
+module.exports = {
   categories: function () {
     return categories;
   },
@@ -193,4 +193,4 @@ host.register({
     }
     throw new Error('AGE 播放解析失败');
   },
-});
+};
