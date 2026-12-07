@@ -12,6 +12,7 @@ import '../../follow_updater.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../../remote_config.dart';
+import '../../intro_popup.dart';
 import '../../remote_sources.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
@@ -169,6 +170,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
     if (mounted) await runStartupChecks(context, widget.store);
       if (mounted) await showFirstRunGuide(context, widget.store);
+      if (mounted) await IntroPopup.maybeShow(context);
     });
   }
 
