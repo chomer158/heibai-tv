@@ -95,12 +95,85 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('已登录幻想乐园：{0}', [result.displayName]))),
       );
+      await _resolveAfterLogin();
     } else {
       setState(() {
         _accountBusy = false;
         _accountError = result.error;
       });
     }
+  }
+
+  /// 登录后先看云端有没有记录，再决定谁覆盖谁，别默默覆盖。
+  Future<void> _resolveAfterLogin() async {
+    final token = widget.store.accountToken;
+    setState(() => _accountBusy = true);
+    final remote = await _account.downloadSync(token);
+    if (!mounted) return;
+    if (!remote.ok) {
+      setState(() {
+        _accountBusy = false;
+        _syncNote = remote.error;
+      });
+      return;
+    }
+    if (remote.data == null) {
+      final local = await widget.store.exportRecords();
+      final uploaded = await _account.uploadSync(token, local);
+      if (uploaded.ok) await widget.store.setAccountSyncReady(true);
+      if (!mounted) return;
+      setState(() {
+        _accountBusy = false;
+        _syncNote = uploaded.ok
+            ? tr('云端还没有记录，已把这台设备的记录传上去')
+            : uploaded.error;
+      });
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('云端有记录')),
+        content: Text(
+          tr('这个账号之前同步过收藏、追剧和观看记录。要把云端的恢复下来，还是用这台设备的记录覆盖云端？'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'later'),
+            child: Text(tr('稍后')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'upload'),
+            child: Text(tr('用本机覆盖')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'restore'),
+            child: Text(tr('恢复云端')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    var note = tr('先不同步；想同步点上面的按钮');
+    if (choice == 'restore') {
+      try {
+        await widget.store.importRecords(remote.data!);
+        await widget.store.setAccountSyncReady(true);
+        note = tr('已恢复云端的记录');
+      } catch (error) {
+        note = tr('恢复失败：{0}', ['$error']);
+      }
+    } else if (choice == 'upload') {
+      final local = await widget.store.exportRecords();
+      final uploaded = await _account.uploadSync(token, local);
+      if (uploaded.ok) await widget.store.setAccountSyncReady(true);
+      note = uploaded.ok ? tr('已用本机记录覆盖云端') : uploaded.error;
+    }
+    if (!mounted) return;
+    setState(() {
+      _accountBusy = false;
+      _syncNote = note;
+    });
   }
 
   Future<void> _accountLogout() async {
@@ -125,6 +198,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
       widget.store.accountToken,
       data,
     );
+    if (result.ok) await widget.store.setAccountSyncReady(true);
     if (!mounted) return;
     setState(() {
       _syncBusy = false;
@@ -180,6 +254,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
     }
     try {
       await widget.store.importRecords(data);
+      await widget.store.setAccountSyncReady(true);
       if (!mounted) return;
       setState(() {
         _syncBusy = false;
