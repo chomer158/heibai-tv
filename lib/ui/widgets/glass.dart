@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'focus_ring.dart';
 
-/// 玻璃质感的按钮和面板。
+/// 玻璃质感的小控件。
 ///
-/// 参考 liquidglass 那套「液态玻璃」的视觉语言：半透明底色、细亮边、
-/// 左上高光、按下时轻微收缩。Flutter 里用渐变 + 描边近似，
-/// 只有需要真正「透出后面内容」的地方才用 BackdropFilter（比较贵）。
+/// 真正的「液态玻璃」要靠 WebGL 做折射，Flutter 里只能近似：
+/// 半透明填充 + 1px 亮边 + 左上高光 + 按压缩放。
+/// 关键是要有东西能透出来，所以用它的地方必须压在封面/画面上，
+/// 压在纯色或压暗的遮罩上就会变成一块灰饼。
 class GlassChip extends StatefulWidget {
   const GlassChip({
     super.key,
@@ -37,8 +38,7 @@ class _GlassChipState extends State<GlassChip> {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final selected = widget.selected;
-    final highlight = colors.primary;
-    final base = dark ? Colors.white : Colors.black;
+    final fill = dark ? Colors.white : Colors.white;
     return FocusRing(
       radius: 999,
       child: GestureDetector(
@@ -48,46 +48,45 @@ class _GlassChipState extends State<GlassChip> {
         onTap: widget.onTap,
         child: AnimatedScale(
           scale: _down ? 0.96 : 1,
-          duration: const Duration(milliseconds: 120),
+          duration: const Duration(milliseconds: 110),
           curve: Curves.easeOut,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            height: widget.compact ? 28 : 32,
-            padding: EdgeInsets.symmetric(horizontal: widget.compact ? 10 : 13),
+            duration: const Duration(milliseconds: 150),
+            height: widget.compact ? 27 : 32,
+            padding: EdgeInsets.symmetric(horizontal: widget.compact ? 11 : 13),
             decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: selected
                     ? [
-                        highlight.withValues(alpha: 0.34),
-                        highlight.withValues(alpha: 0.16),
+                        colors.primary.withValues(alpha: dark ? 0.42 : 0.30),
+                        colors.primary.withValues(alpha: dark ? 0.22 : 0.14),
                       ]
                     : [
-                        base.withValues(alpha: dark ? 0.13 : 0.55),
-                        base.withValues(alpha: dark ? 0.04 : 0.22),
+                        fill.withValues(alpha: dark ? 0.13 : 0.55),
+                        fill.withValues(alpha: dark ? 0.04 : 0.28),
                       ],
               ),
-              borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: selected
-                    ? highlight.withValues(alpha: 0.62)
-                    : base.withValues(alpha: dark ? 0.18 : 0.16),
+                    ? colors.primary.withValues(alpha: 0.75)
+                    : fill.withValues(alpha: dark ? 0.20 : 0.72),
                 width: 1,
               ),
               boxShadow: [
                 if (selected)
                   BoxShadow(
-                    color: highlight.withValues(alpha: 0.34),
-                    blurRadius: 16,
+                    color: colors.primary.withValues(alpha: 0.28),
+                    blurRadius: 14,
                     spreadRadius: -3,
                   )
                 else
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? 0.28 : 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: Colors.black.withValues(alpha: dark ? 0.22 : 0.07),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
                   ),
               ],
             ),
@@ -98,7 +97,7 @@ class _GlassChipState extends State<GlassChip> {
                   Icon(
                     icon,
                     size: widget.compact ? 13 : 14,
-                    color: selected ? highlight : colors.onSurfaceVariant,
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
                   ),
                   const SizedBox(width: 5),
                 ],
@@ -107,7 +106,7 @@ class _GlassChipState extends State<GlassChip> {
                   style: TextStyle(
                     fontSize: widget.compact ? 12.5 : 13,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? highlight : colors.onSurfaceVariant,
+                    color: selected ? colors.primary : colors.onSurface,
                     height: 1.1,
                   ),
                 ),
@@ -146,7 +145,7 @@ class _GlassIconButtonState extends State<GlassIconButton> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = dark ? Colors.white : Colors.black;
+    final base = dark ? Colors.white : Colors.white;
     return FocusRing(
       radius: 999,
       child: Tooltip(
@@ -158,7 +157,7 @@ class _GlassIconButtonState extends State<GlassIconButton> {
           onTap: widget.onPressed,
           child: AnimatedScale(
             scale: _down ? 0.92 : 1,
-            duration: const Duration(milliseconds: 120),
+            duration: const Duration(milliseconds: 110),
             curve: Curves.easeOut,
             child: Container(
               width: widget.size,
@@ -169,25 +168,25 @@ class _GlassIconButtonState extends State<GlassIconButton> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    base.withValues(alpha: dark ? 0.16 : 0.6),
-                    base.withValues(alpha: dark ? 0.05 : 0.2),
+                    base.withValues(alpha: dark ? 0.18 : 0.62),
+                    base.withValues(alpha: dark ? 0.05 : 0.26),
                   ],
                 ),
                 border: Border.all(
-                  color: base.withValues(alpha: dark ? 0.2 : 0.16),
+                  color: base.withValues(alpha: dark ? 0.24 : 0.7),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? 0.3 : 0.06),
-                    blurRadius: 10,
+                    color: Colors.black.withValues(alpha: dark ? 0.26 : 0.07),
+                    blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
                 ],
               ),
               child: Icon(
                 widget.icon,
-                size: widget.size * 0.5,
-                color: colors.onSurfaceVariant,
+                size: widget.size * 0.48,
+                color: colors.onSurface,
               ),
             ),
           ),
@@ -197,7 +196,7 @@ class _GlassIconButtonState extends State<GlassIconButton> {
   }
 }
 
-/// 大一点的玻璃按钮，带图标和文字。
+/// 大一点的玻璃按钮。
 class GlassButton extends StatefulWidget {
   const GlassButton({
     super.key,
@@ -226,45 +225,36 @@ class _GlassButtonState extends State<GlassButton> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final highlight = colors.primary;
-    final base = dark ? Colors.white : Colors.black;
     final disabled = widget.onPressed == null;
-    final child = AnimatedScale(
+    final body = AnimatedScale(
       scale: _down ? 0.97 : 1,
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 110),
       curve: Curves.easeOut,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 150),
         height: widget.height,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: widget.filled
-                ? [
-                    highlight.withValues(alpha: 0.95),
-                    highlight.withValues(alpha: 0.72),
-                  ]
-                : [
-                    base.withValues(alpha: dark ? 0.14 : 0.58),
-                    base.withValues(alpha: dark ? 0.05 : 0.2),
+          gradient: widget.filled
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    colors.primary,
+                    colors.primary.withValues(alpha: 0.82),
                   ],
-          ),
-          border: Border.all(
-            color: widget.filled
-                ? Colors.white.withValues(alpha: 0.34)
-                : base.withValues(alpha: dark ? 0.18 : 0.15),
-          ),
+                )
+              : null,
+          color: widget.filled ? null : colors.surfaceContainerHigh,
           boxShadow: [
             BoxShadow(
-              color: (widget.filled ? highlight : Colors.black)
-                  .withValues(alpha: widget.filled ? 0.38 : 0.08),
-              blurRadius: widget.filled ? 20 : 10,
+              color: widget.filled
+                  ? colors.primary.withValues(alpha: 0.35)
+                  : Colors.black.withValues(alpha: 0.06),
+              blurRadius: widget.filled ? 18 : 8,
               spreadRadius: widget.filled ? -4 : 0,
-              offset: const Offset(0, 4),
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -294,26 +284,29 @@ class _GlassButtonState extends State<GlassButton> {
         ),
       ),
     );
-    final body = disabled
-        ? Opacity(opacity: 0.4, child: child)
+    final tappable = disabled
+        ? Opacity(opacity: 0.4, child: body)
         : GestureDetector(
             onTapDown: (_) => setState(() => _down = true),
             onTapCancel: () => setState(() => _down = false),
             onTapUp: (_) => setState(() => _down = false),
             onTap: widget.onPressed,
-            child: child,
+            child: body,
           );
-    return FocusRing(radius: 14, child: body);
+    return FocusRing(radius: 14, child: tappable);
   }
 }
 
-/// 会真的透出下层内容的玻璃面板（用于弹层），Blur 只在打开时存在。
+/// 会透出下层画面的玻璃面板。
+///
+/// 只有背后有内容（封面、海报、视频）时才像玻璃；
+/// 所以调用方要保证底下不是纯色、也不是压暗的遮罩。
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
     this.padding = EdgeInsets.zero,
-    this.radius = 24,
+    this.radius = 28,
   });
 
   final Widget child;
@@ -324,60 +317,58 @@ class GlassPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = dark ? Colors.white : Colors.black;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
         child: Container(
-          padding: padding,
+          padding: EdgeInsets.all(1),
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                colors.surfaceContainerHighest.withValues(alpha: 0.82),
-                colors.surfaceContainerLow.withValues(alpha: 0.9),
+                Colors.white.withValues(alpha: dark ? 0.45 : 0.95),
+                Colors.white.withValues(alpha: dark ? 0.12 : 0.45),
+                Colors.white.withValues(alpha: dark ? 0.3 : 0.7),
               ],
             ),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: base.withValues(alpha: dark ? 0.16 : 0.1)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 32,
-                offset: const Offset(0, 12),
-              ),
-            ],
           ),
-          child: Stack(
-            children: [
-              // 左上角那一道高光，玻璃的「反光边」。
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 70,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(radius),
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withValues(alpha: dark ? 0.09 : 0.5),
-                          Colors.white.withValues(alpha: 0),
-                        ],
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius - 1),
+              color: colors.surface.withValues(alpha: dark ? 0.58 : 0.66),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 90,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(radius - 1),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: dark ? 0.10 : 0.55),
+                            Colors.white.withValues(alpha: 0),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              child,
-            ],
+                child,
+              ],
+            ),
           ),
         ),
       ),
