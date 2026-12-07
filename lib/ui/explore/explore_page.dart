@@ -24,6 +24,7 @@ import '../widgets/page_header.dart';
 import '../widgets/pull_refresh.dart';
 import '../widgets/source_bar.dart';
 import '../widgets/status_view.dart';
+import 'category_page.dart';
 import 'explore_hero.dart';
 import 'source_actions.dart';
 
@@ -129,94 +130,13 @@ class ExplorePageState extends State<ExplorePage> {
     return english == null ? name : '$name · $english';
   }
 
-  /// 全部分类：分「站源分类」和「题材」两段，题材以前只藏在横条里，
-  /// 现在也能从面板直接选；样式用玻璃胶囊。
+  /// 全部分类：打开独立的分类页（像鹿谷的版块页），不再是糊成一团的弹层。
   Future<void> _pickCategory(BuildContext anchor) async {
     final explore = _explore!;
-    final form = AppScope.formFactorOf(context);
-    final mainTabs = [
-      for (final tab in explore.tabs)
-        if (!tab.id.startsWith('q:')) tab,
-    ];
-    final genreTabs = [
-      for (final tab in explore.tabs)
-        if (tab.id.startsWith('q:')) tab,
-    ];
-    Widget panel(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      child: GlassPanel(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 560),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tr('全部分类'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    GlassIconButton(
-                      icon: Icons.close_rounded,
-                      tooltip: tr('关闭'),
-                      size: 30,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _CategorySection(
-                  title: tr('站源分类'),
-                  tabs: mainTabs,
-                  selectedId: explore.tab.id,
-                  labelOf: _tabName,
-                ),
-                const SizedBox(height: 16),
-                _CategorySection(
-                  title: tr('题材'),
-                  tabs: genreTabs,
-                  selectedId: explore.tab.id,
-                  labelOf: (tab) => tab.name,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    await openPage<void>(
+      context,
+      (_) => CategoryPage(explore: explore),
     );
-    final value = switch (form) {
-      FormFactor.phone => await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        barrierColor: Colors.black54,
-        builder: panel,
-      ),
-      FormFactor.pad || FormFactor.window => await showAnchoredPanel<String>(
-        context: anchor,
-        width: 560,
-        builder: panel,
-      ),
-      FormFactor.television => await showDialog<String>(
-        context: context,
-        builder: (context) => Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: panel(context),
-          ),
-        ),
-      ),
-    };
-    if (value != null) explore.select(value);
   }
 
   void _searchSubmitted(SourceSite source, String query) {
@@ -747,60 +667,6 @@ class _CategoryPageState extends State<_CategoryPage> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, this);
-}
-
-/// 分类面板里的一段：小标题 + 会换行的玻璃胶囊。
-class _CategorySection extends StatelessWidget {
-  const _CategorySection({
-    required this.title,
-    required this.tabs,
-    required this.selectedId,
-    required this.labelOf,
-  });
-
-  final String title;
-  final List<CatalogCategory> tabs;
-  final String selectedId;
-  final String Function(CatalogCategory) labelOf;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    if (tabs.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: colors.onSurfaceVariant,
-                letterSpacing: 0.4,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Divider(color: colors.outlineVariant, height: 1)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final tab in tabs)
-              GlassChip(
-                label: labelOf(tab),
-                selected: tab.id == selectedId,
-                onTap: () => Navigator.pop(context, tab.id),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 /// 题材小胶囊：单独一行、横向滚动，和上面的站源分类分开。
