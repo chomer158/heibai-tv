@@ -32,6 +32,8 @@ class HomePage extends StatefulWidget {
 class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   List<Drama> _items = const [];
   List<HomeAd> _ads = const [];
+  List<CatalogCategory> _categories = const [];
+  String _categoryId = '';
   bool _loading = true;
   String _error = '';
   Timer? _adsTimer;
@@ -88,10 +90,41 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if (!mounted) return;
         setState(() {
           _items = const [];
+          _categories = const [];
           _loading = false;
         });
         return;
       }
+      final page = await catalog.fetch(tab);
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _categoryId = tab.id;
+        _items = page.items;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  Future<void> _selectCategory(CatalogCategory tab) async {
+    if (tab.id == _categoryId) return;
+    setState(() {
+      _categoryId = tab.id;
+      _loading = true;
+      _error = '';
+    });
+    try {
+      final repository = AppScope.of(context).repository;
+      final catalog = SourceCatalog(
+        repository,
+        SourceSite.byId(widget.store.source),
+      );
       final page = await catalog.fetch(tab);
       if (!mounted) return;
       setState(() {
@@ -134,11 +167,6 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final hero = _items.isNotEmpty ? _items.first : null;
     final picks = _items.skip(1).take(10).toList();
     final latest = _items.skip(1 + picks.length).take(24).toList();
-    final resume = widget.store.history
-        .where((entry) => entry.drama.source == widget.store.source)
-        .take(8)
-        .map((entry) => entry.drama)
-        .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -164,9 +192,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             _emptyCard(context),
           if (!_loading && _items.isNotEmpty) ...[
             if (hero != null) _hero(context, hero),
-            if (resume.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _rail(context, tr('继续观看'), resume),
+            if (_categories.length > 1) ...[
+              const SizedBox(height: 14),
+              _categoryChips(context),
             ],
             if (_ads.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -178,10 +206,54 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
             if (latest.isNotEmpty) ...[
               const SizedBox(height: 22),
-              _rail(context, tr('最近更新'), latest),
+              _rail(context, tr('每日更新'), latest),
             ],
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _categoryChips(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final tab = _categories[index];
+          final selected = tab.id == _categoryId;
+          return GestureDetector(
+            onTap: () => _selectCategory(tab),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                color: selected
+                    ? colors.primary
+                    : colors.surfaceContainerHighest.withValues(alpha: 0.55),
+                border: Border.all(
+                  color: selected
+                      ? colors.primary
+                      : colors.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Text(
+                tab.name,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
