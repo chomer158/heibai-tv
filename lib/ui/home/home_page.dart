@@ -13,6 +13,7 @@ import '../detail/detail_page.dart';
 import '../explore/ad_carousel.dart';
 import '../shell/app_shell.dart';
 import '../widgets/drama_tile.dart';
+import '../widgets/liquid_glass.dart';
 import '../widgets/page_header.dart';
 
 /// 首页：流媒体应用的常见排版——大图 Hero + 横向内容轨。
@@ -233,18 +234,21 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        FilledButton.icon(
+                        LiquidGlassButton(
+                          primary: true,
                           onPressed: () => _open(drama, autoplay: true),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                          label: Text(tr('播放')),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.play_arrow_rounded, size: 20),
+                              const SizedBox(width: 4),
+                              Text(tr('播放')),
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 10),
-                        OutlinedButton(
+                        LiquidGlassButton(
                           onPressed: () => _open(drama),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white54),
-                          ),
                           child: Text(tr('详情')),
                         ),
                       ],
@@ -371,7 +375,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _load, child: Text(tr('重试'))),
+          LiquidGlassButton(primary: true, onPressed: _load, child: Text(tr('重试'))),
         ],
       ),
     );
@@ -396,7 +400,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _load, child: Text(tr('重试'))),
+          LiquidGlassButton(primary: true, onPressed: _load, child: Text(tr('重试'))),
         ],
       ),
     );
