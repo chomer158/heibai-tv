@@ -2,6 +2,10 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.58+253
+
+- 首页轮播广告去掉左上角「广告」角标。
+
 ## 1.1.57+252
 
 - 修 AGE 模块注册方式写错导致首页报「Object has no member 'register'」的问题。
