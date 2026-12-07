@@ -31,7 +31,9 @@ class SourceCatalog {
   List<RankingBoard> get boards => _boards;
 
   List<CatalogCategory> get categories {
-    final names = <String>{};
+    // 站源的「全部」和 App 自己的「全部」是同一个意思，
+    // 用名字先去个重，别在分类栏里出现两个「全部」。
+    final names = <String>{categoryName(CatalogCategory.all.name)};
     final remote = [
       for (final category in _remote)
         if (category.id.isNotEmpty && names.add(categoryName(category.name)))
@@ -40,7 +42,9 @@ class SourceCatalog {
     final topics = remote.any(
       (category) => category.id.startsWith(topicPrefix),
     );
-    final local = topics
+    // 只有站源自己没给分类时，才拿条目自带的 category 兜底拼本地分类；
+    // 不然像 AGE 这种会把「TV · 2026-10-04」当成一个分类塞进来。
+    final local = (topics || remote.isNotEmpty)
         ? const <String>[]
         : ({
             for (final drama in _library.values) categoryName(drama.category),

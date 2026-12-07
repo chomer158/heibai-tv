@@ -54,12 +54,16 @@ class ExploreFeed extends ChangeNotifier {
     final catalog = _catalog;
     if (catalog == null) return const [];
     final [all, ...genres] = catalog.categories;
+    // 短剧那套题材（穿越/重生/甜宠…）只属于短剧源；
+    // 动漫源别再混进来，不然点了只会搜出空列表。
+    final showDramaGenres = catalog.source.group.isEmpty;
     return [
       if (catalog.recommends) recommendTab,
       all,
       for (final board in catalog.boards) rankingTab(board),
       ...genres,
-      for (final name in dramaGenres) CatalogCategory('q:$name', name),
+      if (showDramaGenres)
+        for (final name in dramaGenres) CatalogCategory('q:$name', name),
     ];
   }
 

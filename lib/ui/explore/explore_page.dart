@@ -13,6 +13,7 @@ import '../cover_blur.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
 import '../detail/detail_page.dart';
+import '../widgets/agedm_week_card.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
@@ -544,6 +545,21 @@ class ExplorePageState extends State<ExplorePage> {
                   child: DailyPicks(
                     key: ValueKey(('picks', tab.id)),
                     dramas: picks,
+                    onOpen: _open,
+                  ),
+                ),
+              ),
+            if (explore.source?.group == 'anime')
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    phone ? 18 : 22,
+                    inset,
+                    0,
+                  ),
+                  child: AgedmWeekCard(
+                    source: explore.source!.id,
                     onOpen: _open,
                   ),
                 ),
