@@ -121,7 +121,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _barsShown = ValueNotifier(true);
   final _scrollClock = Stopwatch()..start();
   var _scrollVelocity = VelocityTracker.withKind(PointerDeviceKind.touch);
-  late var _tab = widget.store.canBrowse ? AppTab.explore : AppTab.follow;
+  late var _tab = widget.store.canBrowse ? AppTab.home : AppTab.follow;
   var _headerFocused = false;
   FocusNode? _lastFocus;
   Timer? _exitWindow;
