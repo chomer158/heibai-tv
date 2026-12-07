@@ -616,6 +616,32 @@ class LocalStore extends ChangeNotifier {
   FollowState? following(String id) =>
       isFavorite(id) ? _followStates[id] : null;
 
+  static String ratingKey(String source, String id) => 'rating:$source:$id';
+
+  int ratingOf(String source, String id) =>
+      preferences.getInt(ratingKey(source, id)) ?? 0;
+
+  Future<void> setRating(String source, String id, int value) async {
+    final key = ratingKey(source, id);
+    if (value <= 0) {
+      await preferences.remove(key);
+    } else {
+      await preferences.setInt(key, value.clamp(1, 5));
+    }
+    _notifySync(immediate: true);
+  }
+
+  Map<String, int> _ratingMap() {
+    final result = <String, int>{};
+    for (final key in preferences.getKeys()) {
+      if (!key.startsWith('rating:')) continue;
+      final value = preferences.getInt(key);
+      if (value == null || value < 1 || value > 5) continue;
+      result[key.substring('rating:'.length)] = value;
+    }
+    return result;
+  }
+
   bool _backupFlag(String key) => switch (_settings[key]) {
     final bool value => value,
     _ => _backupFlagDefaults[key]!,
@@ -1377,6 +1403,7 @@ class LocalStore extends ChangeNotifier {
       favorites: _favorites.values.toList(),
       followStates: Map<String, FollowState>.of(_followStates),
       recentSearches: recentSearches,
+      ratings: _ratingMap(),
       meta: _syncMeta,
       updatedAt: DateTime.now(),
     );
@@ -1422,6 +1449,11 @@ class LocalStore extends ChangeNotifier {
       ]);
       await _write(_userFile(_current, 'settings'), nextUserSettings);
       await _write(_userFile(_current, 'syncMeta'), prunedMeta.toJson());
+      for (final entry in snapshot.ratings.entries) {
+        final value = entry.value;
+        if (value < 1 || value > 5) continue;
+        await preferences.setInt('rating:${entry.key}', value);
+      }
       _followStates
         ..clear()
         ..addAll(states);
