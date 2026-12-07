@@ -76,6 +76,11 @@ class MinePage extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
     children: [
+      _Entry(
+        icon: Icons.login_rounded,
+        title: tr('登录 / 切换账号'),
+        onTap: () => openUsers(context, store),
+      ),
       if (store.canDownload)
         _Entry(
           icon: Icons.download_rounded,
@@ -164,11 +169,6 @@ class MinePage extends StatelessWidget {
       const SizedBox(height: 18),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: _Heatmap(history: store.history),
-      ),
-      const SizedBox(height: 18),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: _AccountsCard(store: store),
       ),
       const SizedBox(height: 18),
@@ -213,8 +213,6 @@ class MinePage extends StatelessWidget {
               split ? width - side - gap : width,
               desktop: desktop,
             ),
-            const SizedBox(height: 18),
-            _Heatmap(history: store.history),
           ],
         );
         return ListView(
@@ -319,7 +317,7 @@ class MinePage extends StatelessWidget {
                         primary: true,
                         focusNode: recent.isEmpty ? entryFocus : null,
                         title: store.profile.name,
-                        subtitle: tr('切换用户'),
+                        subtitle: tr('登录 / 切换账号'),
                         onTap: () => openUsers(context, store),
                       ),
                     ),
@@ -514,6 +512,18 @@ class _ProfileHeader extends StatelessWidget {
                         _Stat(value: '$finished', label: tr('看完')),
                       ],
                     ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => openUsers(context, store),
+                            icon: const Icon(Icons.login_rounded, size: 18),
+                            label: Text(tr('登录 / 切换账号')),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -612,117 +622,6 @@ class _Stat extends StatelessWidget {
   }
 }
 
-class _Heatmap extends StatelessWidget {
-  const _Heatmap({required this.history});
-  final List<WatchEntry> history;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final counts = <DateTime, int>{};
-    for (final entry in history) {
-      final time = entry.updatedAt.toLocal();
-      final day = DateTime(time.year, time.month, time.day);
-      counts[day] = (counts[day] ?? 0) + 1;
-    }
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final start = today.subtract(
-      Duration(days: today.weekday % 7 + 7 * 11),
-    );
-    final activeDays = counts.keys
-        .where((day) => !day.isBefore(start))
-        .length;
-    Color colorOf(int value) => value <= 0
-        ? colors.surfaceContainerHighest
-        : value == 1
-        ? colors.primary.withValues(alpha: 0.35)
-        : value <= 3
-        ? colors.primary.withValues(alpha: 0.62)
-        : colors.primary;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                tr('观看活跃度'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                tr('最近 12 周'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const gap = 3.0;
-              final width = constraints.maxWidth.clamp(0.0, 420.0);
-              final cell = ((width - gap * 11) / 12).clamp(10.0, 28.0);
-              return Row(
-                children: [
-                  for (var week = 0; week < 12; week++)
-                    Padding(
-                      padding: EdgeInsets.only(right: week == 11 ? 0 : gap),
-                      child: Column(
-                        children: [
-                          for (var day = 0; day < 7; day++)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                bottom: day == 6 ? 0 : gap,
-                              ),
-                              child: Container(
-                                width: cell,
-                                height: cell,
-                                decoration: BoxDecoration(
-                                  color: colorOf(
-                                    counts[start.add(
-                                          Duration(days: week * 7 + day),
-                                        )] ??
-                                        0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(2.5),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          Text(
-            activeDays == 0
-                ? tr('这 12 周还没有观看记录')
-                : tr('这 12 周有 {0} 天在看，按每部剧最后的追剧进度统计', [activeDays]),
-            style: TextStyle(
-              fontSize: 11.5,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AccountsCard extends StatelessWidget {
   const _AccountsCard({required this.store});
   final LocalStore store;
@@ -747,14 +646,12 @@ class _AccountsCard extends StatelessWidget {
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
             leading: _Avatar(name: name, seed: profile.id, size: 40),
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              tr('本机用户'),
-            ),
+            subtitle: Text(tr('本机账号 · 登录或切换都在这里')),
             trailing: FocusRing(
               radius: 20,
-              child: TextButton(
+              child: FilledButton.tonal(
                 onPressed: () => openUsers(context, store),
-                child: Text(tr('切换')),
+                child: Text(tr('登录 / 切换')),
               ),
             ),
           ),
