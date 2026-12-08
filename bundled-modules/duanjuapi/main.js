@@ -9,16 +9,10 @@ const pageSize = 36;
 // 分类：id 编码成「接口前缀 + 该接口的分类 id」
 const catalog = [
   { id: "w41", name: "短剧" },
-  { id: "w62", name: "擦边短剧" },
   { id: "w63", name: "漫剧" },
   { id: "w29", name: "国产动漫" },
   { id: "w30", name: "日韩动漫" },
   { id: "w31", name: "欧美动漫" },
-  { id: "j24", name: "极速动漫" },
-  { id: "f30", name: "非凡动漫" },
-  { id: "g51", name: "擦边短剧B" },
-  { id: "g52", name: "AI漫剧B" },
-  { id: "z46", name: "爽文短剧" },
 ];
 
 const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot, j: "http://jszyapi.com", f: "http://ffzy.tv" };
