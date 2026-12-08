@@ -173,7 +173,7 @@ abstract class AppRepository {
     required int startMs,
     required int durationMs,
   }) async => throw AppFailure(tr('当前环境不支持弹幕'));
-  Future<void> cancelCatalog() async {}
+  Future<void> cancelCatalog({String consumer = ''}) async {}
   Future<void> cancelSuggestions() async {}
   Future<void> cancelRecommendations() async {}
   Future<Drama?> supplementMetadata(Drama drama) async => null;
@@ -195,6 +195,7 @@ abstract class AppRepository {
   Future<List<CatalogCategory>> categories(
     String source, {
     bool force = false,
+    String consumer = '',
   }) async => [CatalogCategory.all];
   bool get supportsSourceManagement => false;
   Future<List<SourceModule>> modules() async => const [];
@@ -296,6 +297,7 @@ abstract class AppRepository {
     String category = '',
     String lane = '',
     bool force = false,
+    String consumer = '',
   });
   Future<CatalogPage> cached(String source, {String category = ''});
   Future<String> cover(Drama drama, {bool force = false});
@@ -473,7 +475,8 @@ class NativeRepository extends AppRepository {
   }
 
   @override
-  Future<void> cancelCatalog() => _cancelReads('catalog-');
+  Future<void> cancelCatalog({String consumer = ''}) =>
+      _cancelReads(consumer.isEmpty ? 'catalog-' : 'catalog-$consumer-');
   @override
   Future<void> cancelSuggestions() => _cancelReads('suggestions');
   @override
@@ -1127,12 +1130,18 @@ class NativeRepository extends AppRepository {
   Future<List<CatalogCategory>> categories(
     String source, {
     bool force = false,
+    String consumer = '',
   }) async {
-    final result = await _read('categories-$source', {
-      'action': 'categories',
-      'source': source,
-      'force': force,
-    });
+    final result = await _read(
+      consumer.isEmpty
+          ? 'categories-$source'
+          : 'categories-$consumer-$source',
+      {
+        'action': 'categories',
+        'source': source,
+        'force': force,
+      },
+    );
     return [
       for (final row in result['items'] as List? ?? const [])
         CatalogCategory.fromJson(Map<String, dynamic>.from(row as Map)),
@@ -1147,23 +1156,29 @@ class NativeRepository extends AppRepository {
     String category = '',
     String lane = '',
     bool force = false,
-  }) async => CatalogPage.fromJson(
-    await _read(
-      switch ((query.isEmpty, lane.isEmpty)) {
-        (false, _) => 'catalog-$source-search',
-        (true, true) => 'catalog-$source',
-        (true, false) => 'catalog-$source-$lane',
-      },
-      {
-        'action': 'catalog',
-        'source': source,
-        'page': page,
-        'query': query,
-        'category': category,
-        'force': force,
-      },
-    ),
-  );
+    String consumer = '',
+  }) async {
+    final prefix = consumer.isEmpty
+        ? 'catalog-$source'
+        : 'catalog-$consumer-$source';
+    return CatalogPage.fromJson(
+      await _read(
+        switch ((query.isEmpty, lane.isEmpty)) {
+          (false, _) => '$prefix-search',
+          (true, true) => prefix,
+          (true, false) => '$prefix-$lane',
+        },
+        {
+          'action': 'catalog',
+          'source': source,
+          'page': page,
+          'query': query,
+          'category': category,
+          'force': force,
+        },
+      ),
+    );
+  }
   @override
   Future<CatalogPage> cached(String source, {String category = ''}) async =>
       CatalogPage.fromJson(

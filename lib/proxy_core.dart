@@ -27,9 +27,14 @@ class ProxyCore {
   Process? _process;
   int _port = 0;
   String _log = '';
+  Future<void>? _ready;
   bool get running => _process != null;
   int get port => _port;
   bool get supported => Platform.isAndroid;
+
+  /// 启动时内核还在拉起来的这段，首页要等它一下再发请求，
+  /// 不然头几次网络请求会直接撞在「代理还没监听」上。
+  Future<void> get ready => _ready ?? Future<void>.value();
 
   Future<String> _binaryPath() async {
     if (!Platform.isAndroid) {
@@ -307,7 +312,13 @@ class ProxyCore {
 }
 
 /// App 启动时如果订阅是开着的，把内核重新拉起来。
-Future<void> ensureProxyCoreFromSubscription() async {
+Future<void> ensureProxyCoreFromSubscription() {
+  final future = _ensureProxyCore();
+  ProxyCore.instance._ready = future;
+  return future;
+}
+
+Future<void> _ensureProxyCore() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('proxy.subscription.v1');

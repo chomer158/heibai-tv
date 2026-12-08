@@ -1,4 +1,11 @@
 const englishTexts = <String, String>{
+  '正在打开短剧库': 'Opening HeiBai',
+  '短剧 · 动漫 · 影视': 'Drama · Anime · Movies',
+  '正在连接站源…': 'Connecting to the source…',
+  '正在拉取首页内容…': 'Loading the home page…',
+  '网络有点慢，再试一次…': 'The network is slow, retrying…',
+  '没刷新成功，先看上次的内容': 'Refresh failed. Showing the last content.',
+  '网络有点慢，先进去等它': 'The network is slow. Going in while it loads.',
   '无法初始化 ExoPlayer': 'Unable to initialize ExoPlayer',
   'ExoPlayer 初始化失败: {0}': 'ExoPlayer failed to initialize: {0}',
   '播放出错': 'Playback error',

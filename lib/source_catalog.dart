@@ -16,9 +16,16 @@ String categoryName(String name) {
 }
 
 class SourceCatalog {
-  SourceCatalog(this.repository, this.source);
+  SourceCatalog(this.repository, this.source, {this.consumer = ''});
   final AppRepository repository;
   final SourceSite source;
+
+  /// 谁在用这份目录（home / explore / 空 = 其它页面）。
+  ///
+  /// 不一样的使用方各用一套请求标记，互相取消不到对方：
+  /// 以前首页和发现页同抢一个 `catalog-<source>`，后发的会把先发的取消，
+  /// 于是首屏动不动就是一句「context canceled」。
+  final String consumer;
   List<CatalogCategory> _remote = const [];
   List<RankingBoard> _boards = const [];
   final _library = <String, Drama>{};
@@ -67,7 +74,11 @@ class SourceCatalog {
           if (board.source == source.id) board,
       ];
     } catch (_) {}
-    _remote = await repository.categories(source.id, force: force);
+    _remote = await repository.categories(
+      source.id,
+      force: force,
+      consumer: consumer,
+    );
   }
 
   Future<RankingPage> ranking(
@@ -100,6 +111,7 @@ class SourceCatalog {
       page: page,
       lane: lane,
       force: force,
+      consumer: consumer,
     );
     return _within(category, result);
   }
@@ -119,6 +131,7 @@ class SourceCatalog {
       source.id,
       query: query,
       page: page,
+      consumer: consumer,
     );
     return CatalogPage(
       result.items,

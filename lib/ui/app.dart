@@ -476,22 +476,73 @@ class _BootScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 24,
-          children: [
-            if (error == null) const CircularProgressIndicator(),
-            Text(
-              error ?? tr('正在打开{0}', [appName]),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (error != null && onRetry != null)
-              FilledButton(onPressed: onRetry, child: Text(tr('重新打开'))),
-          ],
+    backgroundColor: const Color(0xFF070B14),
+    body: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF070B14), Color(0xFF0C1630), Color(0xFF070B14)],
+        ),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 22,
+            children: [
+              Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2F6BFF), Color(0xFF7C4DFF)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5B8CFF).withValues(alpha: 0.35),
+                      blurRadius: 30,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.movie_filter_rounded,
+                  size: 46,
+                  color: Colors.white,
+                ),
+              ),
+              Text(
+                error ?? tr('正在打开{0}', [appName]),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (error == null)
+                SizedBox(
+                  width: 132,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      minHeight: 2,
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        Color(0xFF5B8CFF),
+                      ),
+                    ),
+                  ),
+                ),
+              if (error != null && onRetry != null)
+                FilledButton(onPressed: onRetry, child: Text(tr('重新打开'))),
+            ],
+          ),
         ),
       ),
     ),

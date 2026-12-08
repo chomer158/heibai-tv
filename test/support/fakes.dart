@@ -230,6 +230,7 @@ class FakeRepository extends AppRepository {
   Future<List<CatalogCategory>> categories(
     String source, {
     bool force = false,
+    String consumer = '',
   }) async => categoryList;
 
   @override
@@ -274,6 +275,7 @@ class FakeRepository extends AppRepository {
     String category = '',
     String lane = '',
     bool force = false,
+    String consumer = '',
   }) async {
     catalogLanes.add(lane);
     catalogRequests.add('$source|$category|$query|$page${force ? '!' : ''}');

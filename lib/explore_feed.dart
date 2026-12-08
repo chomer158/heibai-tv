@@ -129,7 +129,7 @@ class ExploreFeed extends ChangeNotifier {
   void _open() {
     final id = store.source;
     if (id == _catalog?.source.id) return;
-    unawaited(repository.cancelCatalog());
+    unawaited(repository.cancelCatalog(consumer: 'explore'));
     unawaited(repository.cancelRecommendations());
     _dropFeeds();
     _ageFilter = null;
@@ -137,7 +137,11 @@ class ExploreFeed extends ChangeNotifier {
       _catalog = null;
       return;
     }
-    final catalog = _catalog = SourceCatalog(repository, SourceSite.byId(id));
+    final catalog = _catalog = SourceCatalog(
+      repository,
+      SourceSite.byId(id),
+      consumer: 'explore',
+    );
     _select(catalog.recommends ? recommendTab : CatalogCategory.all);
     unawaited(_loadCategories(catalog));
   }
@@ -289,7 +293,7 @@ class ExploreFeed extends ChangeNotifier {
     store.removeListener(_storeChanged);
     repository.catalogUpdates.removeListener(_metadataChanged);
     _dropFeeds();
-    unawaited(repository.cancelCatalog());
+    unawaited(repository.cancelCatalog(consumer: 'explore'));
     unawaited(repository.cancelRecommendations());
     super.dispose();
   }

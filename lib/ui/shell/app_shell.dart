@@ -14,9 +14,11 @@ import '../../models.dart';
 import '../../remote_config.dart';
 import '../../intro_popup.dart';
 import '../../remote_sources.dart';
+import '../../startup_flow.dart';
 import '../app_scope.dart';
 import '../explore/explore_page.dart';
 import '../home/home_page.dart';
+import '../splash/startup_splash.dart';
 import '../explore/source_actions.dart';
 import 'first_run_guide.dart';
 import '../history/history_page.dart';
@@ -116,6 +118,9 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   ];
   final _tabFocus = [for (final _ in AppTab.values) FocusNode()];
   final _tabScrolls = [for (final _ in AppTab.values) ScrollController()];
+  final _builtTabs = <AppTab>{};
+  final _startup = StartupFlow();
+  bool _splashDone = false;
   final _mineEntry = FocusNode();
   final _header = FocusNode();
   final _televisionTabs = GlobalKey();
@@ -149,6 +154,13 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_followFocus);
+    // 只先建当前 tab：其它 tab 等点到了再建，启动时不用一起抢站源。
+    _builtTabs.add(_tab);
+    if (_tab != AppTab.home) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startup.finish();
+      });
+    }
     _updateTimer = Timer.periodic(
       const Duration(minutes: 10),
       (_) => checkUpdatePeriodically(context, widget.store),
@@ -219,6 +231,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _merges?.dispose();
     _downloads?.dispose();
     _followUpdater?.dispose();
+    _startup.dispose();
     super.dispose();
   }
 
@@ -236,6 +249,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _select(AppTab tab) {
     _barsShown.value = true;
+    _builtTabs.add(tab);
     setState(() => _tab = tab);
   }
 
@@ -339,7 +353,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   Widget _root(AppTab tab) => switch (tab) {
-    AppTab.home => HomePage(store: widget.store),
+    AppTab.home => HomePage(store: widget.store, startup: _startup),
     AppTab.explore => ExplorePage(key: _explore, store: widget.store),
     AppTab.plaza => PlazaPage(store: widget.store),
     AppTab.history => HistoryPage(store: widget.store, root: true),
@@ -368,7 +382,9 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
         index: _tab.index,
         children: [
           for (final tab in AppTab.values)
-            if (tab == AppTab.explore && !widget.store.canBrowse)
+            if (!_builtTabs.contains(tab))
+              const SizedBox.shrink()
+            else if (tab == AppTab.explore && !widget.store.canBrowse)
               const SizedBox.shrink()
             else
               _TabFade(
@@ -396,7 +412,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: stack,
     );
     final covered = _navigator?.canPop() ?? false;
-    return PopScope(
+    final shell = PopScope(
       canPop:
           _exitWindow != null &&
           _tab == home &&
@@ -477,6 +493,22 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
       },
+    );
+    // 启动页盖在最上面：首页第一份内容没回来之前，用户看到的是它在动。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        shell,
+        if (!_splashDone)
+          Positioned.fill(
+            child: StartupSplash(
+              flow: _startup,
+              onFinished: () {
+                if (mounted) setState(() => _splashDone = true);
+              },
+            ),
+          ),
+      ],
     );
   }
 

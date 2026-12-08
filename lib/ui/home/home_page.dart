@@ -7,7 +7,9 @@ import '../../app_language.dart';
 import '../../home_ads.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../proxy_core.dart';
 import '../../source_catalog.dart';
+import '../../startup_flow.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../explore/ad_carousel.dart';
@@ -23,8 +25,11 @@ import '../widgets/page_header.dart';
 /// 顶部一张主推（16:9 大图 + 标题 + 播放按钮），下面按主题分轨横滑；
 /// 不做一整页三列网格，竖滑只负责切换「轨」，横滑才是浏览。
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.store});
+  const HomePage({super.key, required this.store, this.startup});
   final LocalStore store;
+
+  /// 首页第一次加载的进度交给启动页显示；之后刷新不再走它。
+  final StartupFlow? startup;
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -43,6 +48,9 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Timer? _heroTimer;
   int _heroIndex = 0;
   int _heroCount = 0;
+  Future<void>? _activeLoad;
+  int _loadEpoch = 0;
+  bool _firstLoad = true;
 
   @override
   void initState() {
@@ -54,7 +62,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_items.isEmpty && _loading) _load();
+    if (_items.isEmpty && _activeLoad == null) unawaited(_load());
   }
 
   @override
@@ -88,56 +96,153 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = '';
-    });
+  void _startupStatus(String message) {
+    if (_firstLoad) widget.startup?.status(message);
+  }
+
+  void _finishStartup({bool failed = false}) {
+    if (!_firstLoad) return;
+    _firstLoad = false;
+    widget.startup?.finish(failed: failed);
+  }
+
+  Future<void> _load() {
+    final running = _activeLoad;
+    if (running != null) return running;
+    final future = _runLoad();
+    _activeLoad = future;
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_activeLoad, future)) _activeLoad = null;
+      }),
+    );
+    return future;
+  }
+
+  Future<void> _runLoad() async {
+    // 让出当前这一帧：didChangeDependencies 里会调 _load，
+    // 这时直接通知启动页会碰到「build 期间 markNeedsBuild」。
+    await Future<void>.delayed(Duration.zero);
+    final epoch = ++_loadEpoch;
+    _startupStatus(tr('正在连接站源…'));
+    if (_items.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = '';
+      });
+    } else {
+      setState(() => _error = '');
+    }
     unawaited(_loadAds());
     try {
       final repository = AppScope.of(context).repository;
       final id = widget.store.source;
       if (id.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _items = const [];
-          _loading = false;
-          _error = '';
-        });
-        return;
-      }
-      final catalog = SourceCatalog(repository, SourceSite.byId(id));
-      await catalog.loadCategories();
-      final categories = catalog.categories;
-      final tab = categories.isEmpty ? null : categories.first;
-      if (tab == null) {
-        if (!mounted) return;
+        if (!mounted || epoch != _loadEpoch) return;
         setState(() {
           _items = const [];
           _categories = const [];
           _loading = false;
+          _error = '';
         });
+        _finishStartup();
         return;
       }
-      final page = await catalog.fetch(tab);
-      if (!mounted) return;
+      final catalog = SourceCatalog(
+        repository,
+        SourceSite.byId(id),
+        consumer: 'home',
+      );
+      // 订阅开着的话，等内置内核监听好再请求；否则首页头几次会白失败。
+      await ProxyCore.instance.ready;
+      final result = await _withRetry(
+        () async {
+          await catalog.loadCategories();
+          final categories = catalog.categories;
+          final tab = categories.isEmpty ? null : categories.first;
+          if (tab == null) return const _HomeSnapshot.empty();
+          if (_items.isEmpty) {
+            try {
+              // 先拿上次缓存的内容把首屏填上，再慢慢刷新。
+              final cached = await catalog.cached(tab);
+              if (cached.items.isNotEmpty && mounted && epoch == _loadEpoch) {
+                setState(() {
+                  _items = cached.items;
+                  _categories = categories;
+                  _categoryId = tab.id;
+                  _loading = false;
+                });
+                _finishStartup();
+              }
+            } catch (_) {}
+          }
+          _startupStatus(tr('正在拉取首页内容…'));
+          final page = await catalog.fetch(tab);
+          return _HomeSnapshot(categories: categories, tab: tab, page: page);
+        },
+        live: () => epoch == _loadEpoch,
+      );
+      if (!mounted || epoch != _loadEpoch) return;
+      final tab = result.tab;
       setState(() {
-        _categories = categories;
-        _categoryId = tab.id;
-        _items = page.items;
         _loading = false;
+        _error = '';
+        _categories = result.categories;
+        if (tab == null) {
+          _items = const [];
+        } else {
+          _categoryId = tab.id;
+          _items = result.page?.items ?? const [];
+        }
       });
+      _finishStartup();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       setState(() {
         _loading = false;
         _error = '$error';
       });
+      _finishStartup(failed: true);
     }
+  }
+
+  /// 首屏常见的是「站源刚起来/请求被打断」这类一次性的失败，
+  /// 连着重试两次就能自己恢复，不用让人手动点刷新。
+  Future<T> _withRetry<T>(
+    Future<T> Function() action, {
+    bool Function()? live,
+  }) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await action();
+      } catch (error) {
+        if (attempt >= 3 || !_retryable(error)) rethrow;
+        // 已经被更新的一次加载顶掉了，就别再重试把新的又取消掉。
+        if (live != null && !live()) rethrow;
+        _startupStatus(tr('网络有点慢，再试一次…'));
+        await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+      }
+    }
+  }
+
+  bool _retryable(Object error) {
+    final text = '$error'.toLowerCase();
+    return text.contains('canceled') ||
+        text.contains('cancelled') ||
+        text.contains('超时') ||
+        text.contains('timeout') ||
+        text.contains('socket') ||
+        text.contains('network') ||
+        text.contains('connection') ||
+        text.contains('网络') ||
+        text.contains('连不上') ||
+        text.contains('暂时') ||
+        text.contains('请重试');
   }
 
   Future<void> _selectCategory(CatalogCategory tab) async {
     if (tab.id == _categoryId) return;
+    final epoch = ++_loadEpoch;
     setState(() {
       _categoryId = tab.id;
       _loading = true;
@@ -148,15 +253,20 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final catalog = SourceCatalog(
         repository,
         SourceSite.byId(widget.store.source),
+        consumer: 'home',
       );
-      final page = await catalog.fetch(tab);
-      if (!mounted) return;
+      final page = await _withRetry(
+        () => catalog.fetch(tab),
+        live: () => epoch == _loadEpoch,
+      );
+      if (!mounted || epoch != _loadEpoch) return;
       setState(() {
         _items = page.items;
         _loading = false;
+        _error = '';
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       setState(() {
         _loading = false;
         _error = '$error';
@@ -211,11 +321,14 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const SizedBox(width: 8),
             ],
           ),
-          if (_loading) _skeleton(context),
-          if (!_loading && _error.isNotEmpty) _errorCard(context),
-          if (!_loading && _error.isEmpty && _items.isEmpty)
+          if (_loading && _items.isEmpty) _skeleton(context),
+          if (!_loading && _items.isEmpty && _error.isNotEmpty)
+            _errorCard(context),
+          if (!_loading && _items.isEmpty && _error.isEmpty)
             _emptyCard(context),
-          if (!_loading && _items.isNotEmpty) ...[
+          if (_items.isNotEmpty) ...[
+            if (_loading) _refreshLine(context),
+            if (_error.isNotEmpty) _staleNotice(context),
             if (heroes.isNotEmpty) _hero(context, heroes),
             if (_categories.length > 1) ...[
               const SizedBox(height: 14),
@@ -516,6 +629,59 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _refreshLine(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: LinearProgressIndicator(
+          minHeight: 2,
+          backgroundColor: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+        ),
+      ),
+    );
+  }
+
+  Widget _staleNotice(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.wifi_off_rounded,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tr('没刷新成功，先看上次的内容'),
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ),
+            TextButton(
+              onPressed: _load,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(tr('重试')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _errorCard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
@@ -567,4 +733,21 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+class _HomeSnapshot {
+  const _HomeSnapshot({
+    required this.categories,
+    required this.tab,
+    required this.page,
+  });
+
+  const _HomeSnapshot.empty()
+    : categories = const [],
+      tab = null,
+      page = null;
+
+  final List<CatalogCategory> categories;
+  final CatalogCategory? tab;
+  final CatalogPage? page;
 }
