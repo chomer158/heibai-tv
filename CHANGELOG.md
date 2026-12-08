@@ -2,6 +2,12 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.85+280
+
+- **AGE 站源里点播放会自己找视频源了**：首页、资料、分类照旧走 AGE，但 AGE 自己的加密地址解不了时，模块会拿番名去 OmoFun 找同一部、同一集，直接拿它的 m3u8 播。实测「剧场版 鬼灭之刃 无限城篇」：AGE 标题 → OmoFun 搜到同名 → 详情 → 返回 3 条 m3u8 直链（`bfikuncdn.com`、`v.gsuus.com` 等）。
+- 匹配规则：去掉「剧场版/TV版/第X期/Part X」这些后缀后比核心名字，完全同名 100 分，包含关系 60 分，取最高分。
+- AGE 模块版本升到 1.1.3（改模块代码必须升版本，不然手机上跑的还是旧模块）。
+
 ## 1.1.84+279
 
 - 修桌面 / iOS 构建：加了 `webview_flutter` 之后，各平台脚本里的 `flutter pub get --enforce-lockfile` 因为 lock 里没有新依赖直接失败（1.1.83 只有 Android 出了包）；现在统一改成普通 `flutter pub get`，让 Actions 自己解析。

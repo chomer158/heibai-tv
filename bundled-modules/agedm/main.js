@@ -9,6 +9,83 @@ var CATEGORIES = [
   { id: 'wanjie', name: '完结' },
 ];
 
+// —— 播放兜底：AGE 的地址解不了时，拿番名去 OmoFun 找同一集，取能直接播的 m3u8 ——
+var OMOFUN = 'https://omofun.in';
+
+function omofunRequest(url, referer) {
+  var response = host.fetch({
+    method: 'GET',
+    url: url,
+    headers: {
+      'User-Agent': UA,
+      Accept: 'text/html,application/json,*/*',
+      Referer: referer || OMOFUN + '/',
+    },
+    timeoutMs: 20000,
+    anyStatus: true,
+    limit: 8 * 1024 * 1024,
+  });
+  if (response.status !== 200) return '';
+  return String(response.body || '');
+}
+
+function omofunCoreName(title) {
+  return String(title || '')
+    .replace(/剧场版|TV版|OVA|OAD/gi, '')
+    .replace(/第\s*[\d一二三四五六七八九十]+\s*[季期部]/g, '')
+    .replace(/part\s*[\d一二三四五六七八九十]+/gi, '')
+    .replace(/[\s·:：,，!！?？\-—]/g, '')
+    .trim();
+}
+
+function omofunPlay(id, episodeIndex) {
+  var detail = omofunRequest(OMOFUN + '/vod/detail/' + id + '.html');
+  if (!detail) return '';
+  var re = /\/vod\/play\/\d+\/([A-Za-z0-9_]+)\.html/g;
+  var slugs = [];
+  var m;
+  while ((m = re.exec(detail)) !== null) {
+    if (slugs.indexOf(m[1]) < 0) slugs.push(m[1]);
+  }
+  if (!slugs.length) return '';
+  var pos = episodeIndex - 1;
+  if (pos < 0) pos = 0;
+  if (pos > slugs.length - 1) pos = slugs.length - 1;
+  var slug = slugs[pos];
+  var json = omofunRequest(
+    OMOFUN + '/_dyn_plays/' + id + '/' + slug,
+    OMOFUN + '/vod/play/' + id + '/' + slug + '.html'
+  );
+  if (!json) return '';
+  var hit = json.match(/"play_data"\s*:\s*"(https?:[^"]+?\.m3u8[^"]*)"/);
+  return hit ? hit[1].replace(/\\\//g, '/') : '';
+}
+
+function omofunFind(title, episodeIndex) {
+  var core = omofunCoreName(title);
+  if (!core) return '';
+  var html = omofunRequest(OMOFUN + '/vod/search.html?wd=' + encodeURIComponent(core));
+  if (!html) return '';
+  var re = /\/vod\/detail\/(\d+)\.html[\s\S]{0,400}?alt="([^"]*)"/g;
+  var best = '';
+  var bestScore = 0;
+  var m;
+  while ((m = re.exec(html)) !== null) {
+    var id = m[1];
+    var other = omofunCoreName(decodeEntities(m[2] || ''));
+    if (!other) continue;
+    var score = 0;
+    if (other === core) score = 100;
+    else if (other.indexOf(core) >= 0 || core.indexOf(other) >= 0) score = 60;
+    if (score > bestScore) {
+      bestScore = score;
+      best = id;
+    }
+  }
+  if (!best) return '';
+  return omofunPlay(best, episodeIndex);
+}
+
 function request(url, referer, asJson) {
   var response = host.fetch({
     method: 'GET',
@@ -216,6 +293,10 @@ module.exports = {
       var found = String(body || '').match(/https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*/);
       if (found) return { url: found[0], referer: SITE + '/' };
     }
+    // AGE 自己的地址解不了：拿番名去 OmoFun 找同一集，取能直接播的 m3u8。
+    // 这样首页、资料、分类照旧用 AGE，播放却能落地。
+    var fallback = omofunFind(String((data.video && data.video.name) || ''), index);
+    if (fallback) return { url: fallback, referer: OMOFUN + '/' };
     throw new Error('AGE 的播放地址是加密的，App 里解不了；换别的源看这部吧');
   },
 };
