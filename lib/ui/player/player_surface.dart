@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -26,6 +27,7 @@ import 'player_lock.dart';
 import 'player_status.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
+import 'web_player_page.dart';
 
 String formatClock(Duration value) {
   final seconds = value.inSeconds;
@@ -1427,15 +1429,29 @@ class PlaybackFailure extends StatelessWidget {
                         final index = session.index
                             .clamp(0, episodes.length - 1)
                             .toInt();
-                        final url = Uri.parse(
-                          'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1',
-                        );
-                        await launchUrl(
-                          url,
-                          mode: LaunchMode.externalApplication,
-                        );
+                        final url =
+                            'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
+                        if (Platform.isAndroid || Platform.isIOS) {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => WebPlayerPage(
+                                url: url,
+                                title: drama.title,
+                              ),
+                            ),
+                          );
+                        } else {
+                          await launchUrl(
+                            Uri.parse(url),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
                       },
-                      child: Text(tr('在浏览器里看')),
+                      child: Text(
+                        Platform.isAndroid || Platform.isIOS
+                            ? tr('在 App 里看')
+                            : tr('在浏览器里看'),
+                      ),
                     ),
                 ],
               ),
@@ -1448,7 +1464,11 @@ class PlaybackFailure extends StatelessWidget {
                           session.autoHopTries,
                         ])
                       : _isAgeDrama(session.detail.drama.source)
-                      ? tr('AGE 的播放地址是加密的，App 里解不了；点上面的「在浏览器里看」。')
+                      ? tr(
+                          Platform.isAndroid || Platform.isIOS
+                              ? 'AGE 的播放地址是加密的；点上面的「在 App 里看」，用内置网页播放器打开。'
+                              : 'AGE 的播放地址是加密的，App 里解不了；点上面的「在浏览器里看」。',
+                        )
                       : tr('这条线路和自己的备用都试过了。过一会儿再试，或者换一集。'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
