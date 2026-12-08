@@ -13,6 +13,8 @@ const Map<String, String> builtinSourceCategories = {
   'heitao': '短剧',
   'huangju': '短剧',
   'agedm': '动漫',
+  'agedm2': '动漫',
+  'omofun': '动漫',
 };
 
 /// 分类的显示顺序；没归宿的排最后。
