@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../app_language.dart';
 import '../../media_controls.dart';
@@ -1327,7 +1328,7 @@ class PlaybackLoading extends StatelessWidget {
 
 bool _isAgeDrama(String source) => source == 'agedm' || source == 'agedm2';
 
-class PlaybackFailure extends StatelessWidget {
+class PlaybackFailure extends StatefulWidget {
   const PlaybackFailure({
     super.key,
     required this.session,
@@ -1339,7 +1340,55 @@ class PlaybackFailure extends StatelessWidget {
   final FocusNode? retryFocus;
 
   @override
+  State<PlaybackFailure> createState() => _PlaybackFailureState();
+}
+
+class _PlaybackFailureState extends State<PlaybackFailure> {
+  WebViewController? _web;
+
+  /// 把 AGE 的播放页直接嵌在播放器区域里，不跳新页面。
+  void _openAgeInline() {
+    final drama = widget.session.detail.drama;
+    final episodes = widget.session.detail.episodes;
+    if (episodes.isEmpty) return;
+    final index = widget.session.index.clamp(0, episodes.length - 1).toInt();
+    final url =
+        'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
+      ..loadRequest(Uri.parse(url));
+    setState(() => _web = controller);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final web = _web;
+    if (web != null) {
+      return Stack(
+        children: [
+          WebViewWidget(controller: web),
+          Positioned(
+            top: 8,
+            left: 8,
+            child: Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: tr('关闭网页播放'),
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => setState(() => _web = null),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final session = widget.session;
     final colors = Theme.of(context).colorScheme;
     return ColoredBox(
       color: Colors.black.withValues(alpha: .9),
@@ -1423,6 +1472,10 @@ class PlaybackFailure extends StatelessWidget {
                   if (_isAgeDrama(session.detail.drama.source))
                     TextButton(
                       onPressed: () async {
+                        if (Platform.isAndroid || Platform.isIOS) {
+                          _openAgeInline();
+                          return;
+                        }
                         final drama = session.detail.drama;
                         final episodes = session.detail.episodes;
                         if (episodes.isEmpty) return;
@@ -1431,21 +1484,10 @@ class PlaybackFailure extends StatelessWidget {
                             .toInt();
                         final url =
                             'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
-                        if (Platform.isAndroid || Platform.isIOS) {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => WebPlayerPage(
-                                url: url,
-                                title: drama.title,
-                              ),
-                            ),
-                          );
-                        } else {
-                          await launchUrl(
-                            Uri.parse(url),
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
+                        await launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        );
                       },
                       child: Text(
                         Platform.isAndroid || Platform.isIOS
