@@ -1,3 +1,7 @@
+# Flutter 引擎引用了 Play Core 的按需分发（deferred components）类，本项目没接入，
+# R8 全模式下缺类会直接报错，这里声明允许缺失。
+-dontwarn com.google.android.play.core.**
+
 # Flutter 引擎与插件入口由反射/清单加载，保留原名。
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
