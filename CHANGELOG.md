@@ -2,6 +2,10 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.86+281
+
+- 修 AGE 播放兜底被挡：模块清单（manifest）没声明 `omofun.in`，App 的 host 白名单直接拦了，模拟器上真实报「模块清单未声明访问 omofun.in」。现在两个 AGE 模块的 hosts 都加上了 `omofun.in`，版本升到 1.1.4。
+
 ## 1.1.85+280
 
 - **AGE 站源里点播放会自己找视频源了**：首页、资料、分类照旧走 AGE，但 AGE 自己的加密地址解不了时，模块会拿番名去 OmoFun 找同一部、同一集，直接拿它的 m3u8 播。实测「剧场版 鬼灭之刃 无限城篇」：AGE 标题 → OmoFun 搜到同名 → 详情 → 返回 3 条 m3u8 直链（`bfikuncdn.com`、`v.gsuus.com` 等）。
