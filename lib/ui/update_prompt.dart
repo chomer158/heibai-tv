@@ -26,10 +26,18 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   unawaited(repository.updateBundledModules().catchError((_) => false));
   if (store.shareUsage) {
     unawaited(() async {
+      final String current;
       try {
-        final current = await currentAppVersion();
-        await repository.reportUsage(current);
+        current = await currentAppVersion();
+      } catch (_) {
+        return;
+      }
+      // 后台统计只认这一条，先发；后面那个 ping 是历史遗留，挂了也不能连累它。
+      try {
         await DramaSocial.reportLaunch(version: current);
+      } catch (_) {}
+      try {
+        await repository.reportUsage(current);
       } catch (_) {}
     }());
   }
