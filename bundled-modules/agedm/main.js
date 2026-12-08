@@ -86,6 +86,45 @@ function omofunFind(title, episodeIndex) {
   return omofunPlay(best, episodeIndex);
 }
 
+// AGE 和 OmoFun 都没有时，再去非凡（ffzy.tv）搜同名剧。
+// 非凡的搜索接口没被 Cloudflare 挡，当季新番基本都收。
+function ffzyFind(title, episodeIndex) {
+  var core = omofunCoreName(title);
+  if (!core) return '';
+  var url = 'http://ffzy.tv/api.php/provide/vod/?ac=detail&wd=' + encodeURIComponent(core);
+  var body;
+  try {
+    body = request(url, 'http://ffzy.tv/', true);
+  } catch (e) {
+    return '';
+  }
+  var list = (body && body.list) || [];
+  var best = null;
+  var bestScore = 0;
+  for (var i = 0; i < list.length; i++) {
+    var other = omofunCoreName(String(list[i].vod_name || ''));
+    if (!other) continue;
+    var score = 0;
+    if (other === core) score = 100;
+    else if (other.indexOf(core) >= 0 || core.indexOf(other) >= 0) score = 60;
+    if (score > bestScore) {
+      bestScore = score;
+      best = list[i];
+    }
+  }
+  if (!best) return '';
+  var raw = String(best.vod_play_url || '');
+  var groups = raw.split('$$$');
+  for (var g = 0; g < groups.length; g++) {
+    if (groups[g].indexOf('.m3u8') < 0) continue;
+    var parts = groups[g].split('#');
+    var pick = parts[Math.min(episodeIndex - 1, parts.length - 1)] || '';
+    var u = pick.split('$').pop();
+    if (/^https?:\/\//.test(u) && /\.m3u8/.test(u)) return u;
+  }
+  return '';
+}
+
 function request(url, referer, asJson) {
   var response = host.fetch({
     method: 'GET',
@@ -286,8 +325,11 @@ module.exports = {
     }
     // AGE 那层云解析（yyds.wuzhoupai.com）已经解不出来了，返回的都是占位；
     // 别每次播放都去撞它——直接拿番名去 OmoFun 找能播的 m3u8。
-    var fallback = omofunFind(String((data.video && data.video.name) || ''), index);
+    var title = String((data.video && data.video.name) || '');
+    var fallback = omofunFind(title, index);
     if (fallback) return { url: fallback, referer: OMOFUN + '/' };
-    throw new Error('这部在 OmoFun 上没找到能播的片源，AGE 自己的地址又是加密的；换一部看看');
+    var ffzy = ffzyFind(title, index);
+    if (ffzy) return { url: ffzy, referer: 'http://ffzy.tv/' };
+    throw new Error('这部在 OmoFun、非凡都没找到能播的片源；换一部看看');
   },
 };
