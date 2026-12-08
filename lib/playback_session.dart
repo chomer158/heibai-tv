@@ -981,7 +981,7 @@ class PlaybackSession extends ChangeNotifier {
   Future<bool> _hopSource(String reason, double position) async {
     if (_closed || !_foreground) return false;
     final current = detail.drama;
-    if (current.local || _index >= detail.episodes.length) return false;
+    if (local || _index >= detail.episodes.length) return false;
     final episode = detail.episodes[_index];
     _hoppedSources.add(current.source);
     _loading = true;

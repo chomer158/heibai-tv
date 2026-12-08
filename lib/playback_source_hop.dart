@@ -63,7 +63,7 @@ class PlaybackSourceHop {
     required Set<String> tried,
     int limit = 3,
   }) async {
-    if (current.local || current.title.trim().isEmpty) return null;
+    if (current.title.trim().isEmpty) return null;
     final category = sourceCategoryOf(current.source);
     final ordered = [
       for (final site in sites)
