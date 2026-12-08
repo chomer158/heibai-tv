@@ -12,7 +12,6 @@ import '../../playback_preferences.dart';
 import '../../playback_session.dart';
 import '../../source_account.dart';
 import '../app_scope.dart';
-import '../explore/source_actions.dart';
 import '../settings/source_account_view.dart';
 import '../theme/motion.dart';
 import '../widgets/contained_slider.dart';
@@ -1416,17 +1415,17 @@ class PlaybackFailure extends StatelessWidget {
                       onPressed: session.switchRoute,
                       child: Text(tr('换线路')),
                     ),
-                  TextButton(
-                    onPressed: () => pickSource(context, session.store),
-                    child: Text(tr('换个来源')),
-                  ),
                 ],
               ),
               const SizedBox(height: 10),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
-                  tr('这条线路可能挂了。先换线路或重试；还不行就换个来源。'),
+                  session.autoHopTries > 1
+                      ? tr('自动换过 {0} 个来源都没接上。过一会儿再试，或者换一集。', [
+                          session.autoHopTries,
+                        ])
+                      : tr('这条线路和自己的备用都试过了。过一会儿再试，或者换一集。'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .6),

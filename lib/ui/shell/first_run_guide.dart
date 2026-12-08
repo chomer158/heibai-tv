@@ -70,7 +70,7 @@ Future<void> showFirstRunGuide(BuildContext context, LocalStore store) async {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      tr('某一条偶尔打不开，是那个站自己的问题——换个来源，或者点播放页顶部的「换线路」试试。'),
+                      tr('某一条偶尔打不开，是那个站自己的问题——播放页会自己换线路、换来源再试，不用你手动挑。'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

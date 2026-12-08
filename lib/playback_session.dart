@@ -20,6 +20,7 @@ import 'playback_loader.dart';
 import 'playback_preferences.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
+import 'playback_source_hop.dart';
 
 final _mpvHardwareLog = RegExp(
   r'hwdec|videotoolbox|hardware decod|software decoding|CVOpenGLESTexture',
@@ -319,6 +320,9 @@ class PlaybackSession extends ChangeNotifier {
   late final PlaybackPreloader _preloader;
   final _recovery = PlaybackRecovery();
   final _health = PlaybackHealth();
+  final _hoppedSources = <String>{};
+  int _hopTries = 0;
+  String _autoHopSource = '';
   final int _epoch;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Timer? _saveTimer;
@@ -935,6 +939,8 @@ class PlaybackSession extends ChangeNotifier {
       await play(_index, position: position, recovery: action);
       return;
     }
+    // 这个源自己的线路和刷新都试完了，去别的源找同一部。
+    if (await _hopSource(reason, position)) return;
     _resumePosition = position;
     final ticket = _generation;
     try {
@@ -961,8 +967,48 @@ class PlaybackSession extends ChangeNotifier {
     };
     _error = current.local
         ? tr('{0}，本地视频没能播放。可重试或重新下载，也可以改为在线播放。', [symptom])
-        : tr('{0}，自动恢复未成功。可重试、换一集或选择其他清晰度。', [symptom]);
+        : _hopTries > 1
+        ? tr('{0}，自动换过 {1} 个来源都没接上。可以再试一次，或者换一集。', [
+            symptom,
+            _hopTries,
+          ])
+        : tr('{0}，自动换过线路和来源都没接上。可以再试一次，或者换一集。', [symptom]);
     _notify();
+  }
+
+  /// 当前站源自己的线路都试完了：去别的站源搜同一部，找到就直接放。
+  /// 只按顺序试，不随机——随机容易反复抽到同一个坏源，还慢。
+  Future<bool> _hopSource(String reason, double position) async {
+    if (_closed || !_foreground) return false;
+    final current = detail.drama;
+    if (current.local || _index >= detail.episodes.length) return false;
+    final episode = detail.episodes[_index];
+    _hoppedSources.add(current.source);
+    _loading = true;
+    _loadingMessage = tr('自动换源中…');
+    _notify();
+    final match = await PlaybackSourceHop(repository).find(
+      current: current,
+      episodeNumber: episode.number,
+      sites: store.sources,
+      tried: _hoppedSources,
+    );
+    _hopTries = _hoppedSources.length;
+    if (_closed) return false;
+    if (match == null) {
+      _loading = false;
+      _notify();
+      return false;
+    }
+    DiaryService.add(
+      '[Play] 自动换源 原因=$reason ${current.source} → ${match.sourceName} '
+      '第${episode.number}集',
+    );
+    detail = match.detail;
+    _autoHopSource = match.sourceName;
+    _notify();
+    await play(match.index, position: position, playWhenReady: true);
+    return true;
   }
 
   Future<void> _release(String session) async {
@@ -1611,6 +1657,12 @@ class PlaybackSession extends ChangeNotifier {
 
   /// 当前线路不止一条时，手动换到备用线路。
   bool get canSwitchRoute => (_plan?.routeCount ?? 0) > 1;
+
+  /// 已经自动换过几个站源（失败页文案用）。
+  int get autoHopTries => _hopTries;
+
+  /// 最近一次自动换到的源名，没换过就是空。
+  String get autoHopSource => _autoHopSource;
 
   Future<void> switchRoute() {
     final plan = _plan;

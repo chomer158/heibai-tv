@@ -185,7 +185,7 @@ class ExplorePageState extends State<ExplorePage> {
                         )
                       : StatusView(
                           title: tr('这个来源暂时连不上'),
-                          message: tr('换一个来源试试：点右上角的圆形按钮就能选；或者点播放页的「换线路」。'),
+                          message: tr('播放页会自己换线路、换来源再试；一直不行就是这部暂时没有能播的源。'),
                           icon: Icons.public_off_rounded,
                         ),
                 ),
