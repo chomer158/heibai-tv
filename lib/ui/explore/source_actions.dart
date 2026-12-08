@@ -8,8 +8,16 @@ import '../search/search_page.dart';
 import '../shell/app_shell.dart';
 import '../widgets/choice_panel.dart';
 
+/// 只留这几个站源：短剧合集、红果、AGE（新旧两个模块）、OmoFun。
+/// 别的源（云端加的、内置的备份站）不显示，但已经装着的不会卸载。
+const _keptSourceIds = {'duanjuapi', 'hongguo', 'agedm', 'agedm2', 'omofun'};
+
 Future<void> pickSource(BuildContext anchor, LocalStore store) async {
-  final sources = store.sources;
+  final current = store.source;
+  final sources = store.sources
+      .where((s) => _keptSourceIds.contains(s.id) || s.id == current)
+      .toList();
+  if (sources.isEmpty) return;
   final grouped = <String, List<ChoiceOption<String>>>{};
   for (final source in sources) {
     final category = sourceCategoryOf(source.id);
