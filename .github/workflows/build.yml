@@ -164,7 +164,7 @@ jobs:
           "$apksigner" --version || true
           for apk in dist/android/*.apk; do
             echo "== $(basename "$apk")"
-            if ! output=$("$apksigner" verify --verbose --min-sdk-version 21 --print-certs "$apk" 2>&1); then
+            if ! output=$("$apksigner" verify --verbose --min-sdk-version 24 --print-certs "$apk" 2>&1); then
               printf '%s\n' "$output" >&2
               echo "APK 签名校验失败，已终止。" >&2
               exit 1
