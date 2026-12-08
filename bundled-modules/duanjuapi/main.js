@@ -15,12 +15,13 @@ const catalog = [
   { id: "w30", name: "日韩动漫" },
   { id: "w31", name: "欧美动漫" },
   { id: "j24", name: "极速动漫" },
+  { id: "f30", name: "非凡动漫" },
   { id: "g51", name: "擦边短剧B" },
   { id: "g52", name: "AI漫剧B" },
   { id: "z46", name: "爽文短剧" },
 ];
 
-const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot, j: "http://jszyapi.com" };
+const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot, j: "http://jszyapi.com", f: "http://ffzy.tv" };
 const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 const idPattern = /^[a-z][0-9]{1,9}$/;
 const itemPattern = /^([a-z])([1-9][0-9]{0,17})$/;
@@ -61,9 +62,17 @@ function playGroups(raw) {
 function episodeList(raw) {
   const groups = playGroups(raw);
   if (groups.length === 0) return [];
+  // 有的站第一条线路是 share 页（不是 m3u8），优先挑带 .m3u8 的那条
+  let line = groups[0];
+  for (const group of groups) {
+    if (String(group).indexOf(".m3u8") >= 0) {
+      line = group;
+      break;
+    }
+  }
   const episodes = [];
   const seen = new Set();
-  const parts = groups[0].split("#");
+  const parts = line.split("#");
   for (let index = 0; index < parts.length; index++) {
     const part = String(parts[index]).trim();
     if (part === "") continue;
