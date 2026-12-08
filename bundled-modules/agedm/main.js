@@ -156,7 +156,9 @@ module.exports = {
   search: function (page, query) {
     var url = API + '/search?page=' + (page || 1) + '&query=' + encodeURIComponent(query || '');
     var data = request(url, 'https://m.agedm.io/', true);
-    var rows = data.data || data.list || [];
+    // AGE 搜索接口的外层是 { code, data: { videos: [...] } }，以前当成数组取，永远搜不到。
+    var wrapped = (data.data && data.data.videos) || data.data || data.list || [];
+    var rows = Array.isArray(wrapped) ? wrapped : [];
     var items = fromVideos(rows);
     return { items: items, hasMore: items.length > 0 };
   },
@@ -214,6 +216,6 @@ module.exports = {
       var found = String(body || '').match(/https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*/);
       if (found) return { url: found[0], referer: SITE + '/' };
     }
-    throw new Error('AGE 播放解析失败');
+    throw new Error('AGE 的播放地址是加密的，App 里解不了；换别的源看这部吧');
   },
 };
