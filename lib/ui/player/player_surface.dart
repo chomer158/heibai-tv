@@ -1428,7 +1428,7 @@ class PlaybackFailure extends StatelessWidget {
                             .clamp(0, episodes.length - 1)
                             .toInt();
                         final url = Uri.parse(
-                          'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}',
+                          'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1',
                         );
                         await launchUrl(
                           url,
