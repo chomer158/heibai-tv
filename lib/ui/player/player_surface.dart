@@ -14,6 +14,7 @@ import '../../media_controls.dart';
 import '../../playback_preferences.dart';
 import '../../playback_session.dart';
 import '../../source_account.dart';
+import '../../webview_guard.dart';
 import '../app_scope.dart';
 import '../settings/source_account_view.dart';
 import '../theme/motion.dart';
@@ -1360,6 +1361,9 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       ..setUserAgent(
         'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
         '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(onNavigationRequest: guardNavigation),
       )
       ..loadRequest(Uri.parse(url));
     setState(() => _web = controller);

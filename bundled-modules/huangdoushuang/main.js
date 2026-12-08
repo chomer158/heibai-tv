@@ -630,6 +630,37 @@ function decryptMediaUrl(raw, encrypt) {
   return decoded;
 }
 
+/**
+ * 2026-12-08：站点的播放清单挂在 aim3u8.vip，但这个域名在国内被 SNI 阻断——
+ * 清单都拉不下来，播放器就一直转圈。同一份清单在 aits1.vip 上完全一致
+ * （相对分片也在那儿能取，新清单的分片本来就全是 aits1 的绝对地址）。
+ * 所以优先把清单地址换成 aits1.vip；换过去拉不到再退回原地址。
+ */
+const DOMESTIC_MEDIA_HOSTS = { "aim3u8.vip": "aits1.vip" };
+
+function domesticMediaUrl(address) {
+  const match = String(address).match(/^https?:\/\/([^\/:?#]+)/i);
+  if (!match) {
+    return address;
+  }
+  const replacement = DOMESTIC_MEDIA_HOSTS[match[1].toLowerCase()];
+  if (!replacement) {
+    return address;
+  }
+  const schemeEnd = address.indexOf("//") + 2;
+  const rest = address.slice(schemeEnd + match[1].length);
+  const alt = address.slice(0, schemeEnd) + replacement + rest;
+  try {
+    const probe = host.fetchText({ url: alt, referer: siteBaseUrl + "/", userAgent, cookie: ageCookie });
+    if (probe && typeof probe.body === "string" && probe.body.indexOf("#EXTM3U") >= 0) {
+      return alt;
+    }
+  } catch (error) {
+    // 备用域拉不到就用原来的，别把播放整条堵死
+  }
+  return address;
+}
+
 module.exports = {
   validCategory(category) {
     return category === "" || validCategory(category) || String(category).indexOf("q:") === 0;
@@ -729,6 +760,6 @@ module.exports = {
     if (!httpAddress(address)) {
       throw new Error("黄豆爽播放地址无效");
     }
-    return host.prepareWebMedia({ url: address, referer: siteBaseUrl + "/" }, channel);
+    return host.prepareWebMedia({ url: domesticMediaUrl(address), referer: siteBaseUrl + "/" }, channel);
   },
 };

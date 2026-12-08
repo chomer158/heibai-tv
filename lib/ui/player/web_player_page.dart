@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../webview_guard.dart';
+
 /// 用内置网页播放器打开 AGE 的播放页。
 /// AGE 的播放地址是站点加密的，只能在网页播放器里解；这里用 WebView 跑它自己的播放器。
 class WebPlayerPage extends StatefulWidget {
@@ -30,6 +32,7 @@ class _WebPlayerPageState extends State<WebPlayerPage> {
       )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: guardNavigation,
           onPageFinished: (_) {
             if (mounted) {
               setState(() {

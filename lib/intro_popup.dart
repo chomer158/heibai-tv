@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_language.dart';
 
-/// 开屏弹窗：后台「软件配置 → 开屏弹窗」里配的文字/图片弹窗。
+/// 开屏弹窗：后台「开屏弹窗」里配的文字 / 单图公告。
 /// 启动时拉 /ds/config，启用就弹一次；同一个 introVersion 只弹一次。
 class IntroPopupConfig {
   const IntroPopupConfig({
@@ -21,10 +21,15 @@ class IntroPopupConfig {
     required this.force,
     required this.oncePerVersion,
     required this.version,
+    required this.countdown,
   });
 
   final bool enabled;
+
+  /// 单图公告模式（整张图当弹窗）。
   final bool image;
+
+  /// 配图地址；文字公告里显示在标题上方。
   final String imageUrl;
   final String title;
   final String text;
@@ -32,6 +37,9 @@ class IntroPopupConfig {
   final bool force;
   final bool oncePerVersion;
   final int version;
+
+  /// 确定按钮读秒：N 秒内不能按。
+  final int countdown;
 
   factory IntroPopupConfig.fromJson(Map<String, dynamic> json) =>
       IntroPopupConfig(
@@ -46,9 +54,16 @@ class IntroPopupConfig {
         version: json['introVersion'] is num
             ? (json['introVersion'] as num).toInt()
             : 1,
+        countdown: _countdownOf(json['introCountdown']),
       );
 
-  bool get hasContent => title.isNotEmpty || text.isNotEmpty || link.isNotEmpty;
+  static int _countdownOf(dynamic raw) {
+    final n = raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0;
+    return n.clamp(0, 60);
+  }
+
+  bool get hasContent =>
+      title.isNotEmpty || text.isNotEmpty || link.isNotEmpty;
 }
 
 class IntroPopup {
@@ -63,7 +78,12 @@ class IntroPopup {
       final config = await _fetch();
       if (config == null || !config.enabled) return;
       if (config.image && config.imageUrl.isEmpty) return;
-      if (!config.image && !config.hasContent && config.title.isEmpty) return;
+      if (!config.image &&
+          !config.hasContent &&
+          config.title.isEmpty &&
+          config.imageUrl.isEmpty) {
+        return;
+      }
       final prefs = await SharedPreferences.getInstance();
       if (config.oncePerVersion &&
           prefs.getInt(_prefsKey) == config.version) {
@@ -104,24 +124,80 @@ class IntroPopup {
   }
 }
 
-class _IntroDialog extends StatelessWidget {
+class _IntroDialog extends StatefulWidget {
   const _IntroDialog({required this.config});
 
   final IntroPopupConfig config;
 
+  @override
+  State<_IntroDialog> createState() => _IntroDialogState();
+}
+
+class _IntroDialogState extends State<_IntroDialog> {
+  Timer? _timer;
+  late int _remaining = widget.config.countdown;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_remaining > 0) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        setState(() => _remaining = _remaining > 0 ? _remaining - 1 : 0);
+        if (_remaining <= 0) timer.cancel();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _open() async {
-    final link = config.link;
+    final link = widget.config.link;
     if (link.isEmpty) return;
     try {
       await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
     } catch (_) {}
   }
 
+  String get _buttonLabel {
+    if (_remaining > 0) return '$_remaining 秒';
+    return widget.config.link.isEmpty ? tr('确定') : tr('去看看');
+  }
+
+  void _close() {
+    if (_remaining > 0) return;
+    Navigator.of(context).pop();
+    if (widget.config.link.isNotEmpty) unawaited(_open());
+  }
+
+  Widget _image() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        widget.config.imageUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Container(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          padding: const EdgeInsets.all(20),
+          child: Text(tr('图片加载失败')),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final config = widget.config;
+    final Widget dialog;
     if (config.image) {
-      return Dialog(
+      dialog = Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 32),
         child: Column(
@@ -129,48 +205,45 @@ class _IntroDialog extends StatelessWidget {
           children: [
             GestureDetector(
               onTap: config.link.isEmpty ? null : _open,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.network(
-                  config.imageUrl,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: colors.surfaceContainerHigh,
-                    padding: const EdgeInsets.all(20),
-                    child: Text(tr('图片加载失败')),
-                  ),
-                ),
-              ),
+              child: _image(),
             ),
             const SizedBox(height: 14),
             FilledButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                if (config.link.isNotEmpty) unawaited(_open());
-              },
-              child: Text(config.link.isEmpty ? tr('确定') : tr('去看看')),
+              onPressed: _remaining > 0 ? null : _close,
+              child: Text(_buttonLabel),
             ),
           ],
         ),
       );
+    } else {
+      dialog = AlertDialog(
+        title: config.title.isEmpty ? null : Text(config.title),
+        content: (config.imageUrl.isEmpty && config.text.isEmpty)
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (config.imageUrl.isNotEmpty) ...[
+                    _image(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (config.text.isNotEmpty)
+                    Text(
+                      config.text,
+                      style: const TextStyle(fontSize: 14, height: 1.7),
+                    ),
+                ],
+              ),
+        actions: [
+          FilledButton(
+            onPressed: _remaining > 0 ? null : _close,
+            child: Text(_buttonLabel),
+          ),
+        ],
+      );
     }
-    return AlertDialog(
-      title: config.title.isEmpty ? null : Text(config.title),
-      content: config.text.isEmpty
-          ? null
-          : Text(
-              config.text,
-              style: const TextStyle(fontSize: 14, height: 1.7),
-            ),
-      actions: [
-        FilledButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-            if (config.link.isNotEmpty) unawaited(_open());
-          },
-          child: Text(config.link.isEmpty ? tr('确定') : tr('去看看')),
-        ),
-      ],
-    );
+    // 强制展示：返回键也不能关（点背景已经由 barrierDismissible 拦住）。
+    return PopScope(canPop: !config.force, child: dialog);
   }
 }
