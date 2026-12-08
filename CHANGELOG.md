@@ -2,6 +2,11 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.84+279
+
+- 修桌面 / iOS 构建：加了 `webview_flutter` 之后，各平台脚本里的 `flutter pub get --enforce-lockfile` 因为 lock 里没有新依赖直接失败（1.1.83 只有 Android 出了包）；现在统一改成普通 `flutter pub get`，让 Actions 自己解析。
+- WebView 播放页：图片、播放器脚本这类子资源加载失败不再误报「网页加载失败」，只有主页面本身失败才提示。
+
 ## 1.1.83+278
 
 - AGE 播放失败页从「在浏览器里看」升级成「在 App 里看」：用内置 WebView 打开 AGE 的播放页，App 内直接播。拆了 AGE 官方客户端（com.agefans.sp3）确认它自己就是 WebView 套 H5（配置里 `url` 直接是 `https://h5.agespav2-04.com:8443/#/`），我们走同一条路。

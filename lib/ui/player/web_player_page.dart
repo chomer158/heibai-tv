@@ -31,10 +31,18 @@ class _WebPlayerPageState extends State<WebPlayerPage> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (mounted) {
+              setState(() {
+                _loading = false;
+                _failed = false;
+              });
+            }
           },
-          onWebResourceError: (_) {
-            if (mounted) setState(() => _failed = true);
+          onWebResourceError: (error) {
+            // 子资源（图片、播放器脚本）加载失败不算整页失败，别误报。
+            if (mounted && error.isForMainFrame == true) {
+              setState(() => _failed = true);
+            }
           },
         ),
       )
