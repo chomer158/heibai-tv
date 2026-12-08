@@ -1,0 +1,18 @@
+{
+  "id": "omofun",
+  "name": "OmoFun动漫",
+  "version": "1.0.0",
+  "description": "OmoFun 动漫：日漫、剧场版，多线路直连 m3u8",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "group": "anime",
+  "groupName": "动漫",
+  "entryName": "OmoFun",
+  "hosts": [
+    "omofun.in",
+    "www.omofun.in"
+  ],
+  "capabilities": ["search"],
+  "allowEmptyCatalog": false
+}

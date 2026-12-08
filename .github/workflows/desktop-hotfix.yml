@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 4af802fcbb4a50fe3a6a2f28d426586fce3e5512
       - uses: actions/setup-go@v5
         with:
           go-version-file: native/go.mod
@@ -64,6 +66,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 4af802fcbb4a50fe3a6a2f28d426586fce3e5512
       - uses: actions/setup-go@v5
         with:
           go-version-file: native/go.mod
