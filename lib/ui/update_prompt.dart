@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -38,6 +39,8 @@ Future<void> runStartupChecks(
   BuildContext context,
   LocalStore store,
 ) async {
+  // 每次真正打开界面都重新查一次：Activity 被重建、进程还活着时也不能漏掉强制更新。
+  _checked = false;
   startBackgroundStartupTasks(context, store);
   await _checkAppUpdateAtStartup(context, store);
 }
@@ -188,30 +191,305 @@ Future<_UpdateChoice?> _askUpdate(
   );
 }
 
-/// 后台把「强制更新」打开后，低于最新版就一直卡在这里，更新完才能用。
+/// 后台把「强制更新」打开后，低于最新版就必须更新：整页盖住，不能返回、不能跳过。
+var _forcedRouteOpen = false;
+
 Future<void> _forceUpdate(
   BuildContext context,
   String current,
   AppUpdate update,
 ) async {
+  if (_forcedRouteOpen) return;
+  final navigator = Navigator.of(context, rootNavigator: true);
   while (context.mounted) {
-    final choice = await showDialog<_UpdateChoice>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.62),
-      builder: (dialogContext) => PopScope(
-        canPop: false,
-        child: _UpdateDialog(
-          current: current,
-          update: update,
-          manual: true,
-          forced: true,
+    _forcedRouteOpen = true;
+    try {
+      await navigator.push<void>(
+        PageRouteBuilder<void>(
+          opaque: true,
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 160),
+          pageBuilder: (_, _, _) =>
+              _ForcedUpdatePage(current: current, update: update),
+          transitionsBuilder: (_, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
+      );
+    } catch (_) {
+      return;
+    } finally {
+      _forcedRouteOpen = false;
+    }
+    if (!context.mounted) return;
+    // 正常情况这页不会退出；万一被系统或代码关掉，立刻再盖回去，不留可用空档。
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+}
+
+/// 强制更新的整页界面：版本信息 + 下载进度都在这页里完成，中间没有能回到首页的缝。
+class _ForcedUpdatePage extends StatefulWidget {
+  const _ForcedUpdatePage({required this.current, required this.update});
+  final String current;
+  final AppUpdate update;
+
+  @override
+  State<_ForcedUpdatePage> createState() => _ForcedUpdatePageState();
+}
+
+class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
+  bool _downloading = false;
+  double _progress = 0;
+  String _error = '';
+  File? _file;
+
+  String get _buttonLabel => _file != null
+      ? tr('打开安装包')
+      : _error.isEmpty
+      ? tr('立即更新')
+      : tr('重试');
+
+  Future<void> _install() async {
+    if (_downloading) return;
+    final existing = _file;
+    if (existing != null) {
+      await _openInstaller(existing);
+      return;
+    }
+    setState(() {
+      _downloading = true;
+      _progress = 0;
+      _error = '';
+    });
+    try {
+      final repository = AppScope.of(context).repository;
+      var url = '';
+      if (widget.update.downloadUrl.isNotEmpty) {
+        try {
+          url = await repository.resolveUpdateDownload(
+            widget.update.downloadUrl,
+          );
+        } catch (_) {
+          url = widget.update.downloadUrl;
+        }
+      }
+      if (url.isEmpty) throw StateError(tr('没拿到下载地址，过一会儿再试'));
+      final file = await UpdateDownloader.download(
+        url,
+        onProgress: (value) {
+          if (mounted) setState(() => _progress = value);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _file = file;
+        _downloading = false;
+        _progress = 1;
+      });
+      await _openInstaller(file);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _error = tr('下载失败：{0}', ['$error']);
+      });
+    }
+  }
+
+  Future<void> _openInstaller(File file) async {
+    try {
+      await UpdateDownloader.open(file);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = tr('安装包已下载：{0}', [file.path]);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+      height: 1.5,
+    );
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: colors.surface,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 86,
+                        height: 86,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.primaryContainer,
+                        ),
+                        child: Icon(
+                          Icons.system_update_alt_rounded,
+                          size: 40,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      tr('必须更新才能继续用'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      tr(
+                        '当前版本 {0}，新版本 {1}。更新完才能打开 App。',
+                        [widget.current, widget.update.version],
+                      ),
+                      textAlign: TextAlign.center,
+                      style: muted,
+                    ),
+                    const SizedBox(height: 22),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest.withValues(
+                          alpha: 0.55,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(tr('当前版本'), style: muted),
+                                const SizedBox(height: 3),
+                                Text(
+                                  widget.current,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(tr('新版本'), style: muted),
+                                const SizedBox(height: 3),
+                                Text(
+                                  widget.update.version,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    if (_downloading) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: _progress > 0 ? _progress : null,
+                          minHeight: 6,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _progress > 0
+                            ? tr('已下载 {0}%', [
+                                '${(_progress * 100).toStringAsFixed(0)}',
+                              ])
+                            : tr('准备下载…'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr('请保持网络连接，下载完会自动打开安装界面。'),
+                        textAlign: TextAlign.center,
+                        style: muted,
+                      ),
+                    ] else ...[
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          autofocus: true,
+                          onPressed: _install,
+                          child: Text(_buttonLabel),
+                        ),
+                      ),
+                      if (_file != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          tr('如果安装界面没有弹出，点上面的按钮再打开一次。'),
+                          textAlign: TextAlign.center,
+                          style: muted,
+                        ),
+                      ],
+                    ],
+                    if (_error.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colors.errorContainer.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _error,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onErrorContainer,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 26),
+                    Text(
+                      tr('更新后才能继续使用，不能跳过。'),
+                      textAlign: TextAlign.center,
+                      style: muted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
-    if (choice != _UpdateChoice.download) return;
-    if (!context.mounted) return;
-    await _installUpdate(context, update);
   }
 }
 

@@ -6,6 +6,16 @@ const englishTexts = <String, String>{
   '网络有点慢，再试一次…': 'The network is slow, retrying…',
   '没刷新成功，先看上次的内容': 'Refresh failed. Showing the last content.',
   '网络有点慢，先进去等它': 'The network is slow. Going in while it loads.',
+  '当前版本 {0}，新版本 {1}。更新完才能打开 App。':
+      'Current version {0}, new version {1}. Update to open the app.',
+  '请保持网络连接，下载完会自动打开安装界面。':
+      'Keep the connection on; the installer opens automatically when the download finishes.',
+  '如果安装界面没有弹出，点上面的按钮再打开一次。':
+      'If the installer did not open, tap the button above to open it again.',
+  '更新后才能继续使用，不能跳过。':
+      'You must update to keep using the app. This step cannot be skipped.',
+  '打开安装包': 'Open installer',
+  '下载失败：{0}': 'Download failed: {0}',
   '无法初始化 ExoPlayer': 'Unable to initialize ExoPlayer',
   'ExoPlayer 初始化失败: {0}': 'ExoPlayer failed to initialize: {0}',
   '播放出错': 'Playback error',
