@@ -24,6 +24,7 @@ import 'app_update.dart';
 import 'source_account.dart';
 import 'slider_captcha_solver.dart';
 import 'source_modules.dart';
+import 'security_guard.dart';
 
 typedef _NativeRequest = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _DartRequest = Pointer<Utf8> Function(Pointer<Utf8>);
@@ -858,6 +859,7 @@ class NativeRepository extends AppRepository {
       final unrestricted =
           {
             'initialize',
+            'integrity',
             'release',
             'cancelPlayback',
             'cancelRead',
@@ -1118,6 +1120,7 @@ class NativeRepository extends AppRepository {
       if (external != null) 'downloads': path.join(external.path, 'downloads'),
     });
     _installSources(build['sources']);
+    await _verifyPackageIntegrity();
     if (!background) await BackgroundDownloads.prepare();
     if (!background) {
       SystemProxyMonitor.start((value) async {
@@ -1126,9 +1129,27 @@ class NativeRepository extends AppRepository {
     }
   }
 
+  /// 原生核心自己读安装包签名做判定；这里只负责把结论接到界面上。
+  /// 老核心没有这个动作时放行，交给 Dart 侧那一道自检。
+  Future<void> _verifyPackageIntegrity() async {
+    try {
+      final report = await _call({'action': 'integrity'});
+      if (report['verified'] == false) {
+        throw PackageIntegrityException(
+          tr('安装包校验未通过，请从官方渠道重新下载安装'),
+        );
+      }
+    } on PackageIntegrityException {
+      rethrow;
+    } catch (failure) {
+      if ('$failure'.contains('安装包校验未通过')) {
+        throw PackageIntegrityException('$failure');
+      }
+    }
+  }
+
   @override
-  Future<List<CatalogCategory>> categories(
-    String source, {
+  Future<List<CatalogCategory>> categories(    String source, {
     bool force = false,
     String consumer = '',
   }) async {

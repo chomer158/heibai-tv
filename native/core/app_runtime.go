@@ -165,6 +165,9 @@ type nativeEngine struct {
 	playbackCancel      context.CancelFunc
 	sourceCatalogMu     sync.Mutex
 	sourceCatalogs      map[string]chan struct{}
+	integrityOnce       sync.Once
+	integrityErr        error
+	integrityCert       string
 }
 
 var nativeState struct {
@@ -353,6 +356,11 @@ func nativeDispatch(input nativeInput) (any, error) {
 	if engine == nil {
 		return nil, errors.New("应用核心尚未就绪，请重新打开应用")
 	}
+	if !nativeIntegrityExempt(input.Action) {
+		if err := engine.ensureIntegrity(); err != nil {
+			return nil, err
+		}
+	}
 	duration := 60 * time.Second
 	if input.Action == "moveDownloads" || input.Action == "deleteAllData" {
 		duration = 10 * time.Minute
@@ -374,6 +382,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 		ctx = work
 	}
 	switch input.Action {
+	case "integrity":
+		err := engine.ensureIntegrity()
+		return map[string]any{"verified": err == nil, "cert": engine.integrityCert}, err
 	case "recordVideoDiagnostic":
 		if engine.downloader == nil || engine.downloader.diagnostics == nil {
 			return true, nil

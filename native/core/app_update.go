@@ -3,7 +3,9 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +43,38 @@ type nativeUpdate struct {
 	Version     string `json:"version,omitempty"`
 	URL         string `json:"url,omitempty"`
 	DownloadURL string `json:"downloadUrl,omitempty"`
+	Sig         string `json:"sig,omitempty"`
+}
+
+// verifyUpdateManifest 用模块更新同一把 ed25519 公钥验证清单签名。
+// 发布构建（有证书指纹）必须带签名；本地构建不校验。
+func verifyUpdateManifest(update nativeUpdate) error {
+	if nativeExpectedCert == "" {
+		return nil
+	}
+	if strings.TrimSpace(update.Sig) == "" {
+		return errors.New("更新清单没有签名，已忽略")
+	}
+	publicKey, err := managedModulePublicKey()
+	if err != nil {
+		return err
+	}
+	signature, err := base64.StdEncoding.DecodeString(strings.TrimSpace(update.Sig))
+	if err != nil {
+		signature, err = base64.RawStdEncoding.DecodeString(strings.TrimSpace(update.Sig))
+	}
+	if err != nil || len(signature) != ed25519.SignatureSize {
+		return errors.New("更新清单签名格式无效")
+	}
+	if !ed25519.Verify(publicKey, updateManifestPayload(update), signature) {
+		return errors.New("更新清单签名校验失败")
+	}
+	return nil
+}
+
+// updateManifestPayload 是签名的原文：版本号 + 换行 + 发布页地址。
+func updateManifestPayload(update nativeUpdate) []byte {
+	return []byte(strings.TrimSpace(update.Version) + "\n" + strings.TrimSpace(update.URL))
 }
 
 func nativeUpdateServers() []string {
@@ -324,5 +358,11 @@ func (engine *nativeEngine) fetchLatest(ctx context.Context, server string) (nat
 		return nativeUpdate{}, fmt.Errorf("检查更新失败：HTTP %d", response.StatusCode)
 	}
 	var latest nativeUpdate
-	return latest, json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&latest)
+	if err = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&latest); err != nil {
+		return nativeUpdate{}, err
+	}
+	if err = verifyUpdateManifest(latest); err != nil {
+		return nativeUpdate{}, err
+	}
+	return latest, nil
 }

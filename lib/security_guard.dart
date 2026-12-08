@@ -35,8 +35,17 @@ const List<String> _rootMarks = <String>[
   '/data/adb/magisk',
 ];
 
-class SecurityReport {
-  const SecurityReport({
+/// 原生核心判定安装包不可信时抛出，界面会切到「安装包校验未通过」页。
+class PackageIntegrityException implements Exception {
+  PackageIntegrityException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class SecurityReport {  const SecurityReport({
     this.blocked = false,
     this.reason = '',
     this.signals = const <String>[],

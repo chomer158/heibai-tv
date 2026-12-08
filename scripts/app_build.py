@@ -53,6 +53,10 @@ class AppBuild:
     @property
     def linker_flags(self):
         flags = '-s -w'
+        cert = (os.environ.get('SIGNING_CERT_SHA256', '') or '').strip()
+        cert = cert.replace(':', '').replace(' ', '').lower()
+        if cert:
+            flags += ' -X duanjuapp/native/core.nativeExpectedCert=' + cert
         update_server = os.environ.get('UPDATE_SERVER_URL', '').strip()
         if update_server:
             flags += ' -X duanjuapp/native/core.nativeUpdateServer=' + update_server

@@ -110,6 +110,7 @@ class _AppBootstrapState extends State<AppBootstrap>
   final repository = NativeRepository();
   LocalStore? store;
   Object? error;
+  PackageIntegrityException? integrityError;
   late AppDevice device = widget.device;
 
   @override
@@ -154,7 +155,10 @@ class _AppBootstrapState extends State<AppBootstrap>
   }
 
   Future<void> _initialize() async {
-    setState(() => error = null);
+    setState(() {
+      error = null;
+      integrityError = null;
+    });
     try {
       final preferences = await SharedPreferences.getInstance();
       await _refreshDevice();
@@ -170,18 +174,32 @@ class _AppBootstrapState extends State<AppBootstrap>
         repository.access = local;
       });
       unawaited(ensureProxyCoreFromSubscription());
+    } on PackageIntegrityException catch (failure) {
+      if (mounted) setState(() => integrityError = failure);
     } catch (failure) {
       if (mounted) setState(() => error = failure);
     }
   }
 
   @override
-  Widget build(BuildContext context) => DuanjuApp(
-    repository: repository,
-    store: store,
-    bootstrapError: error?.toString(),
-    onRetry: _initialize,
-    television: device.television,
-    version: device.version,
-  );
+  Widget build(BuildContext context) {
+    final blocked = integrityError;
+    if (blocked != null) {
+      return SecurityBlockedApp(
+        report: SecurityReport(
+          blocked: true,
+          reason: 'package',
+          signals: [blocked.message],
+        ),
+      );
+    }
+    return DuanjuApp(
+      repository: repository,
+      store: store,
+      bootstrapError: error?.toString(),
+      onRetry: _initialize,
+      television: device.television,
+      version: device.version,
+    );
+  }
 }
