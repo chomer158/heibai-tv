@@ -2,6 +2,11 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.89+284
+
+- 修动漫分类一播就报 `x509: certificate signed by unknown authority`：无尽早的 CDN（`*.ppqrrs.com`）和极速的（`*.jisuzyv.com`）https 证书链不完整，播放器拉 m3u8 直接失败；模块里把这两类地址转成 http（实测 http 的主列表和分片都通）。
+- 模块版本 1.0.3。
+
 ## 1.1.88+283
 
 - 修短剧合集里「国产动漫 / 日韩动漫 / 欧美动漫 / 极速动漫」一播就报错：`api.wujinapi.me` 和 `jszyapi.com` 的 https 证书链不完整，App 的 HTTP 客户端直接报「x509: certificate signed by unknown authority」。这两个站 http 也能通，模块改成走 http。

@@ -74,6 +74,10 @@ function episodeList(raw) {
     if (/^https?:\/\/vv\.jisuzyv\.com\/play\/[A-Za-z0-9]+\/?$/i.test(url)) {
       url = url.replace(/\/?$/, "/index.m3u8");
     }
+    // 这两个 CDN 的 https 证书链不全，播放器拉流会报 x509；它们 http 能用
+    if (/^https:\/\//i.test(url) && /(ppqrrs\.com|jisuzyv\.com)/i.test(url)) {
+      url = url.replace(/^https:\/\//i, "http://");
+    }
     if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
     seen.add(url);
     episodes.push({ title: truncate(title || "第 " + (index + 1) + " 集", 64), url });
