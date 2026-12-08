@@ -24,7 +24,8 @@ func testUint64(value uint64) []byte {
 // buildSyntheticAPK 拼一个只带签名块的最小文件，用来验证解析逻辑。
 func buildSyntheticAPK(t *testing.T, cert []byte, magic string, includeSignatureBlock bool) string {
 	t.Helper()
-	file := []byte{}
+	// 前面垫一段字节，让文件大小超过最小长度检查（真实 APK 远大于此）。
+	file := make([]byte, 2048)
 	if includeSignatureBlock {
 		certificates := testLengthPrefixed(cert)
 		signedData := append(testLengthPrefixed([]byte{}), testLengthPrefixed(certificates)...)
@@ -33,7 +34,8 @@ func buildSyntheticAPK(t *testing.T, cert []byte, magic string, includeSignature
 		signer = append(signer, testLengthPrefixed([]byte{})...)
 		signer = append(signer, testLengthPrefixed([]byte{})...)
 		signers := testLengthPrefixed(signer)
-		value := signers
+		// value 是「签名者序列」：外层 lp 包整个序列，内层 lp 包单个签名者。
+		value := testLengthPrefixed(signers)
 
 		pairs := make([]byte, 0, 12+len(value))
 		pairs = append(pairs, testUint64(uint64(4+len(value)))...)
