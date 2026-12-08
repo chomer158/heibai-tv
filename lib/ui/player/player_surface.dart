@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_language.dart';
 import '../../media_controls.dart';
@@ -1322,6 +1323,8 @@ class PlaybackLoading extends StatelessWidget {
   );
 }
 
+bool _isAgeDrama(String source) => source == 'agedm' || source == 'agedm2';
+
 class PlaybackFailure extends StatelessWidget {
   const PlaybackFailure({
     super.key,
@@ -1415,6 +1418,25 @@ class PlaybackFailure extends StatelessWidget {
                       onPressed: session.switchRoute,
                       child: Text(tr('换线路')),
                     ),
+                  if (_isAgeDrama(session.detail.drama.source))
+                    TextButton(
+                      onPressed: () async {
+                        final drama = session.detail.drama;
+                        final episodes = session.detail.episodes;
+                        if (episodes.isEmpty) return;
+                        final index = session.index
+                            .clamp(0, episodes.length - 1)
+                            .toInt();
+                        final url = Uri.parse(
+                          'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}',
+                        );
+                        await launchUrl(
+                          url,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                      child: Text(tr('在浏览器里看')),
+                    ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -1425,6 +1447,8 @@ class PlaybackFailure extends StatelessWidget {
                       ? tr('自动换过 {0} 个来源都没接上。过一会儿再试，或者换一集。', [
                           session.autoHopTries,
                         ])
+                      : _isAgeDrama(session.detail.drama.source)
+                      ? tr('AGE 的播放地址是加密的，App 里解不了；点上面的「在浏览器里看」。')
                       : tr('这条线路和自己的备用都试过了。过一会儿再试，或者换一集。'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
