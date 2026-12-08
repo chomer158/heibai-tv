@@ -11,12 +11,16 @@ const catalog = [
   { id: "w41", name: "短剧" },
   { id: "w62", name: "擦边短剧" },
   { id: "w63", name: "漫剧" },
+  { id: "w29", name: "国产动漫" },
+  { id: "w30", name: "日韩动漫" },
+  { id: "w31", name: "欧美动漫" },
+  { id: "j24", name: "极速动漫" },
   { id: "g51", name: "擦边短剧B" },
   { id: "g52", name: "AI漫剧B" },
   { id: "z46", name: "爽文短剧" },
 ];
 
-const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot };
+const apiRoots = { w: primaryRoot, g: backupRoot, z: thirdRoot, j: "https://jszyapi.com" };
 const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 const idPattern = /^[a-z][0-9]{1,9}$/;
 const itemPattern = /^([a-z])([1-9][0-9]{0,17})$/;
@@ -65,7 +69,11 @@ function episodeList(raw) {
     if (part === "") continue;
     const separator = part.indexOf("$");
     const title = separator >= 0 ? part.slice(0, separator) : "第 " + (index + 1) + " 集";
-    const url = separator >= 0 ? part.slice(separator + 1).trim() : part;
+    let url = separator >= 0 ? part.slice(separator + 1).trim() : part;
+    // 极速资源给的是 /play/<hash>，真正的播放列表要补 /index.m3u8
+    if (/^https?:\/\/vv\.jisuzyv\.com\/play\/[A-Za-z0-9]+\/?$/i.test(url)) {
+      url = url.replace(/\/?$/, "/index.m3u8");
+    }
     if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
     seen.add(url);
     episodes.push({ title: truncate(title || "第 " + (index + 1) + " 集", 64), url });
