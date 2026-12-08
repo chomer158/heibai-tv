@@ -284,19 +284,10 @@ module.exports = {
     if (/^https?:\/\//.test(code) && /\.m3u8/.test(code)) {
       return { url: code, referer: SITE + '/' };
     }
-    var resolvers = [
-      'https://yyds.wuzhoupai.com:8443/?url=' + encodeURIComponent(code),
-      'https://m3u8.wuzhoupai.com:8443/?url=' + encodeURIComponent(code),
-    ];
-    for (var i = 0; i < resolvers.length; i++) {
-      var body = request(resolvers[i], SITE + '/', false);
-      var found = String(body || '').match(/https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*/);
-      if (found) return { url: found[0], referer: SITE + '/' };
-    }
-    // AGE 自己的地址解不了：拿番名去 OmoFun 找同一集，取能直接播的 m3u8。
-    // 这样首页、资料、分类照旧用 AGE，播放却能落地。
+    // AGE 那层云解析（yyds.wuzhoupai.com）已经解不出来了，返回的都是占位；
+    // 别每次播放都去撞它——直接拿番名去 OmoFun 找能播的 m3u8。
     var fallback = omofunFind(String((data.video && data.video.name) || ''), index);
     if (fallback) return { url: fallback, referer: OMOFUN + '/' };
-    throw new Error('AGE 的播放地址是加密的，App 里解不了；换别的源看这部吧');
+    throw new Error('这部在 OmoFun 上没找到能播的片源，AGE 自己的地址又是加密的；换一部看看');
   },
 };
