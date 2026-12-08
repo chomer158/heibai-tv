@@ -2,6 +2,11 @@
 
 每个版本一节，标题为 `pubspec.yaml` 中的完整版本号。发布工作流会把对应一节写入 GitHub Release 说明。
 
+## 1.1.88+283
+
+- 修短剧合集里「国产动漫 / 日韩动漫 / 欧美动漫 / 极速动漫」一播就报错：`api.wujinapi.me` 和 `jszyapi.com` 的 https 证书链不完整，App 的 HTTP 客户端直接报「x509: certificate signed by unknown authority」。这两个站 http 也能通，模块改成走 http。
+- 模块版本 1.0.2。
+
 ## 1.1.87+282
 
 - 短剧合集源多了动漫：无尽资源（`api.wujinapi.me`）的**国产动漫 / 日韩动漫 / 欧美动漫**，极速资源（`jszyapi.com`）的**极速动漫**。实测分类数据：国产动漫 1723 部、日韩动漫 4566 部、欧美动漫 1073 部、极速动漫 3021 部；m3u8 抽查全部 200。

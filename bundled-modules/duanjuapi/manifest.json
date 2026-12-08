@@ -1,7 +1,7 @@
 {
   "id": "duanjuapi",
   "name": "短剧合集",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "短剧 · 漫剧 · 擦边短剧 · 动漫（采集接口）",
   "runtime": "js",
   "api": 1,
