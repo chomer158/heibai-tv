@@ -11,7 +11,9 @@ ENVIRONMENT_DEFINES = [
     'TELEGRAM_GROUP_URL',
     'TELEGRAM_CHANNEL_URL',
     'BUILD_CHANNEL',
+    'SIGNING_CERT_SHA256',
 ]
+SYMBOLS_DIRECTORY = ROOT / 'build' / 'symbols'
 
 
 class AppBuild:
@@ -29,9 +31,17 @@ class AppBuild:
 
     @property
     def flutter_arguments(self):
-        arguments = []
+        # Dart 代码混淆：符号名替换成短名，并单独导出符号表（符号表只留在构建机，
+        # 不随安装包分发，也不上传公开仓库）。逆向后 libapp.so 里只剩无意义的短名。
+        arguments = [
+            '--obfuscate',
+            '--split-debug-info=' + SYMBOLS_DIRECTORY.as_posix(),
+        ]
         for name in ENVIRONMENT_DEFINES:
             value = os.environ.get(name, '').strip()
+            if name == 'SIGNING_CERT_SHA256':
+                # 统一成小写、去掉冒号，App 里直接逐字比对。
+                value = value.replace(':', '').replace(' ', '').lower()
             if value:
                 arguments.append(f'--dart-define={name}={value}')
         return arguments

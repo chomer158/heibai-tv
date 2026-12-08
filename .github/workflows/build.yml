@@ -7,6 +7,10 @@ on:
         description: 只构建 Android，快速验证
         type: boolean
         default: false
+      dry_run:
+        description: 只构建不发布（验证加固改动用）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +25,7 @@ env:
   MODULE_UPDATE_URL: ${{ vars.MODULE_UPDATE_URL }}
   MODULE_UPDATE_PUBLIC_KEY: ${{ vars.MODULE_UPDATE_PUBLIC_KEY }}
   PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
+  SIGNING_CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
   BUNDLED_MODULES: bundled-modules/hongguo,bundled-modules/huangguobang,bundled-modules/duanjuapi,bundled-modules/huangdoushuang,bundled-modules/agedm,bundled-modules/huangguowang,bundled-modules/agedm2,bundled-modules/omofun
   PYTHONUTF8: '1'
   PROJECT_URL: ${{ vars.PROJECT_URL }}
@@ -322,7 +327,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: ${{ always() && needs.prepare.result == 'success' && needs.android.result == 'success' }}
+    if: ${{ always() && !inputs.dry_run && needs.prepare.result == 'success' && needs.android.result == 'success' }}
     needs: [checks, prepare, android, windows, ios, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 20

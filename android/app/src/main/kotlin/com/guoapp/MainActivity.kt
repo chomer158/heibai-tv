@@ -23,6 +23,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -49,6 +50,7 @@ import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.math.roundToInt
 
 private const val SURFACE_RESIZE_REDRAW_WAIT_MS = 100L
@@ -415,6 +417,40 @@ class MainActivity : FlutterActivity() {
                         "deviceInfo" -> {
                             val version = packageManager.getPackageInfo(packageName, 0).versionName
                             result.success(mapOf("television" to isTelevisionDevice(), "version" to version))
+                        }
+                        "securityInfo" -> {
+                            // 读取当前安装包的真实签名证书指纹，Dart 侧与打包时写入的
+                            // 发布证书比对：被二次打包 / 替换过核心 .so 的包签名必然对不上。
+                            val signature = runCatching {
+                                val cert = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    packageManager.getPackageInfo(
+                                        packageName,
+                                        PackageManager.GET_SIGNING_CERTIFICATES
+                                    ).signingInfo?.apkContentsSigners?.firstOrNull()
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    packageManager.getPackageInfo(
+                                        packageName,
+                                        PackageManager.GET_SIGNATURES
+                                    ).signatures?.firstOrNull()
+                                }
+                                cert?.let {
+                                    MessageDigest.getInstance("SHA-256")
+                                        .digest(it.toByteArray())
+                                        .joinToString("") { byte ->
+                                            (byte.toInt() and 0xFF)
+                                                .toString(16)
+                                                .padStart(2, '0')
+                                        }
+                                }
+                            }.getOrNull()
+                            result.success(
+                                mapOf(
+                                    "signature" to signature,
+                                    "debuggable" to
+                                        ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+                                )
+                            )
                         }
                         "setTelevisionMode" -> {
                             val enabled = call.argument<Boolean>("enabled")

@@ -292,8 +292,8 @@ class PlaybackSession extends ChangeNotifier {
       try {
         final value = await platform.getProperty(name);
         values[name] = value.isEmpty ? 'unavailable' : value;
-      } catch (error) {
-        values[name] = tr('读取失败({0})', [error.runtimeType]);
+      } catch (_) {
+        values[name] = tr('读取失败');
       }
       if (_closed || _plan?.session != session || player.platform != platform) {
         return;
@@ -1050,8 +1050,8 @@ class PlaybackSession extends ChangeNotifier {
         try {
           configured = await platform.getProperty('hwdec');
           if (configured.isEmpty) configured = 'unavailable';
-        } catch (error) {
-          configured = tr('读取失败({0})', [error.runtimeType]);
+        } catch (_) {
+          configured = tr('读取失败');
         }
         final role = identical(target, _player) ? 'active' : 'standby';
         unawaited(

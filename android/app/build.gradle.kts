@@ -62,7 +62,13 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            ndk {
+                // 发布包不带原生调试符号，避免 libapp.so / libmihomo.so 直接泄漏符号表。
+                debugSymbolLevel = "NONE"
+            }
         }
         getByName("profile") {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
@@ -72,7 +78,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            keepDebugSymbols.add("**/libmihomo.so")
         }
     }
 }

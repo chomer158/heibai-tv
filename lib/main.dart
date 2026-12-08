@@ -21,6 +21,7 @@ import 'picture_in_picture.dart';
 import 'playback_session.dart';
 import 'portable_data.dart';
 import 'proxy_core.dart';
+import 'security_guard.dart';
 import 'ui/app.dart';
 import 'ui/theme/app_theme.dart';
 import 'window_frame.dart';
@@ -29,6 +30,12 @@ import 'windows_data_migration.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final security = await SecurityGuard.inspect();
+  if (security.blocked) {
+    runApp(SecurityBlockedApp(report: security));
+    return;
+  }
+  SecurityGuard.startWatch();
   if (Platform.isMacOS) {
     AppLifecycleListener(
       onExitRequested: () async {

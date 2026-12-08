@@ -1,3 +1,21 @@
+# Flutter 引擎与插件入口由反射/清单加载，保留原名。
+-keep class io.flutter.** { *; }
+-keep class io.flutter.plugins.** { *; }
+
+# 保留泛型签名与注解，避免 JSON / 平台通道相关反射失效。
+-keepattributes Signature
+-keepattributes *Annotation*
+-keepattributes InnerClasses
+-keepattributes EnclosingMethod
+
+# 去掉所有 Log 调用里的调试字符串，减少逆向时的线索。
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+    public static *** i(...);
+}
+
+# MLKit 翻译模块走反射，必须整包保留。
 -keep class com.google_mlkit_translation.** { *; }
 -keep class com.google_mlkit_commons.** { *; }
 -keep class com.google.mlkit.** { *; }
