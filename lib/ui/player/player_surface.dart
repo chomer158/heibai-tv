@@ -1416,7 +1416,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
-                  error,
+                  widget.error,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .78),
@@ -1434,7 +1434,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                   if (session.loginRequired &&
                       sourceAccountAvailable(session.detail.drama.source))
                     FilledButton(
-                      focusNode: retryFocus,
+                      focusNode: widget.retryFocus,
                       onPressed: () async {
                         if (await showSourceAccountLogin(
                               context,
@@ -1448,7 +1448,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                     )
                   else
                     FilledButton(
-                      focusNode: retryFocus,
+                      focusNode: widget.retryFocus,
                       onPressed: session.retry,
                       child: Text(
                         session.localFailure ? tr('重试本地播放') : tr('重试'),
