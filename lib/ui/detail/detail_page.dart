@@ -606,6 +606,11 @@ class _DetailPageState extends State<DetailPage> {
                           padding: const EdgeInsets.only(top: 12),
                           child: _enter(3, _description(drama, m)),
                         ),
+                      if (drama.content.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _enter(3, _content(drama, m)),
+                        ),
                       if (drama.source == 'agedm' || drama.source == 'agedm2')
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -752,6 +757,11 @@ class _DetailPageState extends State<DetailPage> {
           Padding(
             padding: EdgeInsets.only(top: desktop ? 22 : 20),
             child: _enter(3, _description(drama, m)),
+          ),
+        if (drama.content.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: desktop ? 22 : 20),
+            child: _enter(3, _content(drama, m)),
           ),
         if (drama.source == 'agedm' || drama.source == 'agedm2')
           Padding(
@@ -1160,6 +1170,41 @@ class _DetailPageState extends State<DetailPage> {
           placeholder: build(null),
         );
       },
+    );
+  }
+
+  /// 正文图文：一段文字、一张图，按原文顺序一条一条往下排。
+  Widget _content(Drama drama, _Metrics m) {
+    final colors = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      fontSize: m.body,
+      height: m.bodyHeight,
+      color: colors.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        for (final block in drama.content)
+          if (block.isImage)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                block.url,
+                fit: BoxFit.fitWidth,
+                loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : const AspectRatio(
+                        aspectRatio: 1.6,
+                        child: ColoredBox(color: Color(0x0F000000)),
+                      ),
+                errorBuilder: (context, error, stack) =>
+                    const SizedBox.shrink(),
+              ),
+            )
+          else
+            Text(block.text, style: style),
+      ],
     );
   }
 

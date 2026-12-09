@@ -158,6 +158,7 @@ class Drama {
     this.tags = const [],
     this.releaseStatus = '',
     this.badge = '',
+    this.content = const [],
   }) : vipStatus = vip;
   final String id;
   final String source;
@@ -176,6 +177,9 @@ class Drama {
   final List<String> tags;
   final String releaseStatus;
   final String badge;
+
+  /// 正文图文块：一段文字或一张图，按原顺序往下排。
+  final List<DramaContent> content;
   String get releaseLabel => switch (releaseStatus) {
     'finished' || 'completed' => tr('已完结'),
     'ongoing' => tr('连载中'),
@@ -205,6 +209,11 @@ class Drama {
     tags: (json['tags'] as List? ?? const []).whereType<String>().toList(),
     releaseStatus: json['releaseStatus'] as String? ?? '',
     badge: json['badge'] as String? ?? '',
+    content: (json['content'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => DramaContent.fromJson(Map<String, dynamic>.from(row)))
+        .where((block) => block.text.isNotEmpty || block.url.isNotEmpty)
+        .toList(),
   );
   Map<String, dynamic> toJson() => {
     'metadataSchema': 1,
@@ -224,6 +233,7 @@ class Drama {
     'tags': tags,
     'releaseStatus': releaseStatus,
     'badge': badge,
+    'content': [for (final block in content) block.toJson()],
   };
 
   Drama merge(Drama fresh) {
@@ -267,8 +277,25 @@ class Drama {
           ? releaseStatus
           : fresh.releaseStatus,
       badge: fresh.badge.isEmpty ? badge : fresh.badge,
+      content: fresh.content.isEmpty ? content : fresh.content,
     );
   }
+}
+
+/// 详情页正文里的一段文字或一张图。
+class DramaContent {
+  const DramaContent({required this.type, this.text = '', this.url = ''});
+  final String type;
+  final String text;
+  final String url;
+  bool get isImage => type == 'image' && url.isNotEmpty;
+
+  factory DramaContent.fromJson(Map<String, dynamic> json) => DramaContent(
+    type: json['type'] as String? ?? 'text',
+    text: json['text'] as String? ?? '',
+    url: json['url'] as String? ?? '',
+  );
+  Map<String, dynamic> toJson() => {'type': type, 'text': text, 'url': url};
 }
 
 bool _sameImage(String a, String b) {
