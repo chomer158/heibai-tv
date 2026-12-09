@@ -1,0 +1,52 @@
+name: garble-experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  garble:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/go.mod
+          cache: false
+      - name: Install garble
+        run: |
+          set -euo pipefail
+          go install mvdan.cc/garble@latest
+          garble version
+      - name: Plain build (baseline)
+        run: |
+          set -euo pipefail
+          cd native
+          CGO_ENABLED=1 go build -trimpath -buildmode=c-shared -o /tmp/libduanju_plain.so ./bridge
+          ls -l /tmp/libduanju_plain.so
+      - name: Garble build
+        run: |
+          set -euo pipefail
+          cd native
+          CGO_ENABLED=1 garble -tiny=false build -trimpath -buildmode=c-shared -o /tmp/libduanju_garble.so ./bridge
+          ls -l /tmp/libduanju_garble.so
+      - name: Verify exports and symbol names
+        run: |
+          set -euo pipefail
+          echo "=== exported Duanju symbols ==="
+          nm -D --defined-only /tmp/libduanju_garble.so | grep -E 'Duanju(Request|Free)'
+          echo "=== plain name hits ==="
+          echo "plain_core_names=$(strings /tmp/libduanju_plain.so | grep -c 'duanjuapp/native/core\\.')"
+          echo "=== garble name hits ==="
+          echo "garble_core_names=$(strings /tmp/libduanju_garble.so | grep -c 'duanjuapp/native/core\\.')"
+          echo "=== garble integrity names ==="
+          if strings /tmp/libduanju_garble.so | grep -Eq 'checkPackageIntegrity|ensureIntegrity|verifyUpdateManifest'; then
+            echo "STILL_PRESENT"
+          else
+            echo "GONE"
+          fi
+          echo "=== sizes ==="
+          stat -c '%n %s' /tmp/libduanju_plain.so /tmp/libduanju_garble.so
