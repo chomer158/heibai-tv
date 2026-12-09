@@ -329,22 +329,36 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (_items.isNotEmpty) ...[
             if (_loading) _refreshLine(context),
             if (_error.isNotEmpty) _staleNotice(context),
-            if (heroes.isNotEmpty) _hero(context, heroes),
-            if (_categories.length > 1) ...[
-              const SizedBox(height: 14),
-              _categoryChips(context),
-            ],
-            if (_ads.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              AdCarousel(ads: _ads, onOpen: _openAd),
-            ],
-            if (picks.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _rail(context, tr('每日推荐'), picks, first: true),
-            ],
-            if (latest.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              _rail(context, tr('每日更新'), latest),
+            // 吃瓜源（每日大赛）走「一条一条往下」的列表排版，别的源保持原样。
+            if (widget.store.source == 'wmeirida1') ...[
+              if (_categories.length > 1) ...[
+                const SizedBox(height: 14),
+                _categoryChipsWrap(context),
+              ],
+              if (_ads.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                AdCarousel(ads: _ads, onOpen: _openAd),
+              ],
+              const SizedBox(height: 10),
+              for (final drama in _items) _rowItem(context, drama),
+            ] else ...[
+              if (heroes.isNotEmpty) _hero(context, heroes),
+              if (_categories.length > 1) ...[
+                const SizedBox(height: 14),
+                _categoryChips(context),
+              ],
+              if (_ads.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                AdCarousel(ads: _ads, onOpen: _openAd),
+              ],
+              if (picks.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _rail(context, tr('每日推荐'), picks, first: true),
+              ],
+              if (latest.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                _rail(context, tr('每日更新'), latest),
+              ],
             ],
           ],
         ],
@@ -392,6 +406,112 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// 吃瓜源用的分类：换行铺开，不做横滑。
+  Widget _categoryChipsWrap(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final tab in _categories)
+            GestureDetector(
+              onTap: () => _selectCategory(tab),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: tab.id == _categoryId
+                      ? colors.primary
+                      : colors.surfaceContainerHighest.withValues(alpha: 0.55),
+                  border: Border.all(
+                    color: tab.id == _categoryId
+                        ? colors.primary
+                        : colors.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Text(
+                  tab.name,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: tab.id == _categoryId
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: tab.id == _categoryId
+                        ? colors.onPrimary
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 吃瓜源的一条：左边封面、右边标题和信息，一条一条往下排。
+  Widget _rowItem(BuildContext context, Drama drama) {
+    final colors = Theme.of(context).colorScheme;
+    final info = [
+      if (drama.episodes > 0) tr('共 {0} 集', [drama.episodes]),
+      if (drama.badge.isNotEmpty) drama.badge,
+      if (drama.category.isNotEmpty) drama.category,
+    ].where((text) => text.isNotEmpty).join(' · ');
+    return InkWell(
+      onTap: () => _open(drama),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 7, 10, 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 132,
+              height: 74,
+              child: DramaCover(drama: drama, radius: 10, details: false),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      drama.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      info,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.45),
+            ),
+          ],
+        ),
       ),
     );
   }
