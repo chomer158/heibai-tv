@@ -19,7 +19,7 @@ jobs:
       - name: Install garble
         run: |
           set -euo pipefail
-          go install mvdan.cc/garble@latest
+          go install mvdan.cc/garble@v0.17.0
           garble version
       - name: Plain build (baseline)
         run: |
