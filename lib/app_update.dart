@@ -22,9 +22,10 @@ String formatDisplayVersion(
 }) {
   final trimmedVersion = version.trim();
   if (trimmedVersion.isEmpty) return '';
+  final displayVersion = trimmedVersion.replaceFirst(RegExp(r'\+\d+$'), '');
   final trimmedChannel = channel.trim();
-  if (trimmedChannel.isEmpty) return trimmedVersion;
-  return '$trimmedVersion ($trimmedChannel)';
+  if (trimmedChannel.isEmpty) return displayVersion;
+  return '$displayVersion ($trimmedChannel)';
 }
 
 Future<String> currentAppVersion() async {

@@ -124,7 +124,7 @@ def main():
     output = root / 'dist' / 'ios'
     output.mkdir(parents=True, exist_ok=True)
     version = re.search(r'^version:\s*(\S+)', (root / 'pubspec.yaml').read_text(), re.MULTILINE).group(1)
-    package_version = version + app.package_version_suffix
+    package_version = app.public_version(version) + app.package_version_suffix
     flutter_arguments = list(app.flutter_arguments)
     build_number = os.environ.get('PACKAGE_BUILD_NUMBER', '').strip()
     if build_number:

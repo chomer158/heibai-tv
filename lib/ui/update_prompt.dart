@@ -376,7 +376,8 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
                     Text(
                       tr(
                         '当前版本 {0}，新版本 {1}。更新完才能打开 App。',
-                        [widget.current, widget.update.version],
+                        [formatDisplayVersion(widget.current),
+                         formatDisplayVersion(widget.update.version)],
                       ),
                       textAlign: TextAlign.center,
                       style: muted,
@@ -402,7 +403,7 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
                                 Text(tr('当前版本'), style: muted),
                                 const SizedBox(height: 3),
                                 Text(
-                                  widget.current,
+                                  formatDisplayVersion(widget.current),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -422,7 +423,7 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
                                 Text(tr('新版本'), style: muted),
                                 const SizedBox(height: 3),
                                 Text(
-                                  widget.update.version,
+                                  formatDisplayVersion(widget.update.version),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: colors.primary,
@@ -577,7 +578,12 @@ class _UpdateDialog extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        Text(tr('新版本 {0}', [update.version]), style: smallMuted),
+                        Text(
+                          tr('新版本 {0}', [
+                            formatDisplayVersion(update.version),
+                          ]),
+                          style: smallMuted,
+                        ),
                       ],
                     ),
                   ),
