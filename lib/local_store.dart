@@ -918,7 +918,7 @@ class LocalStore extends ChangeNotifier {
       _setting('televisionKeyboard', value);
   Future<void> setHistoryTab(bool value) => _setting('historyTab', value);
 
-  Future<void> setOnboarded(bool value) => _setting('onboarded', value);
+  Future<void> setOnboarded(bool value) => _userSetting('onboarded', value);
   Future<void> setExploreBanner(bool value) => _setting('exploreBanner', value);
   Future<void> setPureBlack(bool value) => _setting('pureBlack', value);
   Future<void> setTranslateContent(bool value) =>
