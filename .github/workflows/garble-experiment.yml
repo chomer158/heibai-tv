@@ -38,16 +38,10 @@ jobs:
           set -euo pipefail
           echo "=== exported Duanju symbols ==="
           nm -D --defined-only /tmp/libduanju_garble.so | grep -E 'Duanju(Request|Free)'
-          echo "=== plain name hits ==="
-          echo "plain_core_names=$(strings /tmp/libduanju_plain.so | grep -c 'duanjuapp/native/core\\.')"
-          echo "=== garble name hits ==="
-          echo "garble_core_names=$(strings /tmp/libduanju_garble.so | grep -c 'duanjuapp/native/core\\.')"
-          echo "=== garble integrity names ==="
-          if strings /tmp/libduanju_garble.so | grep -Eq 'checkPackageIntegrity|ensureIntegrity|verifyUpdateManifest'; then
-            echo "STILL_PRESENT"
-          else
-            echo "GONE"
-          fi
+          echo "plain_core_names=$(strings /tmp/libduanju_plain.so | grep -cE 'duanjuapp/native/core[.]')"
+          echo "garble_core_names=$(strings /tmp/libduanju_garble.so | grep -cE 'duanjuapp/native/core[.]')"
+          echo "plain_integrity_names=$(strings /tmp/libduanju_plain.so | grep -cE 'checkPackageIntegrity|ensureIntegrity|verifyUpdateManifest')"
+          echo "garble_integrity_names=$(strings /tmp/libduanju_garble.so | grep -cE 'checkPackageIntegrity|ensureIntegrity|verifyUpdateManifest')"
           echo "=== sizes ==="
           stat -c '%n %s' /tmp/libduanju_plain.so /tmp/libduanju_garble.so
       - name: Runtime smoke test (ctypes)
@@ -58,9 +52,8 @@ jobs:
           for label, path in [("plain", "/tmp/libduanju_plain.so"), ("garble", "/tmp/libduanju_garble.so")]:
               base = "/tmp/dj-" + label
               shutil.rmtree(base, ignore_errors=True)
-              os.makedirs(base + "/data", exist_ok=True)
-              os.makedirs(base + "/cache", exist_ok=True)
-              os.makedirs(base + "/downloads", exist_ok=True)
+              for part in ("data", "cache", "downloads"):
+                  os.makedirs(base + "/" + part, exist_ok=True)
               lib = ctypes.CDLL(path)
               lib.DuanjuRequest.restype = ctypes.c_void_p
               lib.DuanjuRequest.argtypes = [ctypes.c_char_p]
