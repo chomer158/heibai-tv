@@ -50,7 +50,10 @@ func (engine *nativeEngine) checkPackageIntegrity() error {
 	if nativeExpectedCert == "" || runtime.GOOS != "android" {
 		return nil
 	}
-	path := packageAPKPath()
+	path := engine.apkPath
+	if path == "" {
+		path = packageAPKPath()
+	}
 	if path == "" {
 		// 映射里找不到安装包时放行：宁可少拦一次，也不能让正常用户打不开。
 		return nil

@@ -6,6 +6,7 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -1113,11 +1114,20 @@ class NativeRepository extends AppRepository {
     final external = Platform.isAndroid
         ? await getExternalStorageDirectory()
         : null;
+    String? apkPath;
+    if (Platform.isAndroid) {
+      try {
+        apkPath = await const MethodChannel(
+          'duanju/device',
+        ).invokeMethod<String>('sourceDir');
+      } catch (_) {}
+    }
     final build = await _call({
       'action': 'initialize',
       'directory': directory.path,
       'cache': (await getApplicationCacheDirectory()).path,
       if (external != null) 'downloads': path.join(external.path, 'downloads'),
+      if (apkPath != null && apkPath.isNotEmpty) 'apk': apkPath,
     });
     _installSources(build['sources']);
     await _verifyPackageIntegrity();

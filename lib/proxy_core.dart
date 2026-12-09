@@ -237,7 +237,6 @@ class ProxyCore {
         'allow-lan: false\n'
         'mode: rule\n'
         'log-level: warning\n'
-        'external-controller: 127.0.0.1:${port + 1}\n'
         '$proxies\n'
         '${providers.isEmpty ? '' : '$providers\n'}'
         'proxy-groups:\n'

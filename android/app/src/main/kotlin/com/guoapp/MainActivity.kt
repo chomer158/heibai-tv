@@ -1,6 +1,7 @@
 package com.guoapp
 
 import io.flutter.embedding.android.FlutterActivity
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterSurfaceView
 import android.Manifest
 import android.app.UiModeManager
@@ -319,8 +320,12 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(receiver, filter)
+            ContextCompat.registerReceiver(
+                this,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
         pictureInPictureReceiver = receiver
     }
@@ -401,6 +406,7 @@ class MainActivity : FlutterActivity() {
                 channel.setMethodCallHandler { call, result ->
                     when (call.method) {
                         "nativeLibraryDir" -> result.success(applicationInfo.nativeLibraryDir)
+                        "sourceDir" -> result.success(applicationInfo.sourceDir)
                         "installApk" -> {
                             val path = call.argument<String>("path")
                             if (path.isNullOrEmpty()) {

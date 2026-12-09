@@ -86,6 +86,7 @@ type nativeInput struct {
 	Directory       string                  `json:"directory"`
 	Cache           string                  `json:"cache"`
 	Downloads       string                  `json:"downloads"`
+	APK             string                  `json:"apk"`
 	Source          string                  `json:"source"`
 	Page            int                     `json:"page"`
 	Query           string                  `json:"query"`
@@ -146,6 +147,7 @@ type nativeEngine struct {
 	directory           string
 	cacheDirectory      string
 	defaultDownloads    string
+	apkPath             string
 	mu                  sync.Mutex
 	installIDMu         sync.Mutex
 	catalogs            map[string][]LibraryDrama
@@ -348,6 +350,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 			nativeState.engine = engine
 		}
 		engine := nativeState.engine
+		if apk := strings.TrimSpace(input.APK); apk != "" {
+			engine.apkPath = apk
+		}
 		nativeState.Unlock()
 		return map[string]any{"version": "0.2.17", "standalone": true, "sources": engine.sourceList()}, nil
 	}
