@@ -17,9 +17,9 @@ class UpdateNotice {
     try {
       final data = await AnnounceConfig.fetch();
       if (data == null) return;
-      if (data['updEnabled'] != true) return;
-      final title = (data['updTitle'] as String? ?? '').trim();
-      final text = (data['updText'] as String? ?? '').trim();
+      if (data['unEnabled'] != true) return;
+      final title = (data['unTitle'] as String? ?? '').trim();
+      final text = (data['unText'] as String? ?? '').trim();
       if (title.isEmpty && text.isEmpty) return;
 
       // 自动核实最新版本：只有「已经更新到最新版」才弹。
@@ -35,7 +35,7 @@ class UpdateNotice {
       // 先记再弹，没点确定就杀 App 也不会重复。
       await prefs.setString(_seenKey, current);
 
-      final raw = data['updCountdown'];
+      final raw = data['unCountdown'];
       final countdown =
           ((raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0))
               .clamp(0, 60);
@@ -45,8 +45,8 @@ class UpdateNotice {
         imageUrl: '',
         title: title,
         text: text,
-        link: (data['updLink'] as String? ?? '').trim(),
-        force: false,
+        link: (data['unLink'] as String? ?? '').trim(),
+        force: data['unForce'] == true,
         oncePerVersion: false,
         version: 0,
         countdown: countdown,
