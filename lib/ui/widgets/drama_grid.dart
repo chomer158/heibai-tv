@@ -8,6 +8,7 @@ import '../../drama_feed.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../theme/motion.dart';
+import 'cover_image.dart';
 import 'drama_tile.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
@@ -119,6 +120,90 @@ class DramaSliverGrid extends StatelessWidget {
           played: played,
           index: index,
           child: tile,
+        );
+      },
+    );
+  }
+}
+
+/// 一条一条往下：左边封面、右边标题和信息（吃瓜源用）。
+class DramaSliverList extends StatelessWidget {
+  const DramaSliverList({
+    super.key,
+    required this.items,
+    required this.onOpen,
+    this.inset = 16,
+    this.watchedOf,
+  });
+  final List<Drama> items;
+  final ValueChanged<Drama> onOpen;
+  final double inset;
+  final bool Function(Drama drama)? watchedOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SliverList.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final drama = items[index];
+        final watched = watchedOf?.call(drama) ?? false;
+        final info = [
+          if (drama.episodes > 0) tr('共 {0} 集', [drama.episodes]),
+          if (drama.badge.isNotEmpty) drama.badge,
+          if (drama.category.isNotEmpty) drama.category,
+          if (watched) tr('看过'),
+        ].where((text) => text.isNotEmpty).join(' · ');
+        return InkWell(
+          onTap: () => onOpen(drama),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, 7, 10, 7),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 132,
+                  height: 74,
+                  child: DramaCover(drama: drama, radius: 10, details: false),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          drama.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          info,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.45),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );

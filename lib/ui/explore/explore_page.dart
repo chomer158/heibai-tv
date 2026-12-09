@@ -507,6 +507,8 @@ class ExplorePageState extends State<ExplorePage> {
             child: hero,
           );
     final picks = _dailyPicks(feed.items);
+    // 吃瓜源（每日大赛）用一条一条的列表排版，别的源保持网格。
+    final gossip = explore.source?.id == 'wmeirida1';
     return LayoutBuilder(
       builder: (context, constraints) {
         final scroll = CustomScrollView(
@@ -533,7 +535,7 @@ class ExplorePageState extends State<ExplorePage> {
                       ),
                     ),
             ),
-            if (picks.isNotEmpty)
+            if (picks.isNotEmpty && !gossip)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -566,18 +568,27 @@ class ExplorePageState extends State<ExplorePage> {
               ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(inset, desktop ? 20 : 16, inset, 0),
-              sliver: DramaSliverGrid(
-                width: constraints.maxWidth - inset * 2,
-                items: items,
-                rankOf: (drama) => explore.rankIn(tab, drama),
-                watchedOf: (drama) => widget.store.watched(drama.id) != null,
-                autofocus:
-                    television && hero == null && ShellForeground.of(context),
-                showScore: tab.id != recommendTab.id,
-                exploreBlur: true,
-                onOpen: _open,
-                onMore: (drama) => quickFollow(context, widget.store, drama),
-              ),
+              sliver: gossip
+                  ? DramaSliverList(
+                      items: items,
+                      inset: inset,
+                      watchedOf: (drama) =>
+                          widget.store.watched(drama.id) != null,
+                      onOpen: _open,
+                    )
+                  : DramaSliverGrid(
+                      width: constraints.maxWidth - inset * 2,
+                      items: items,
+                      rankOf: (drama) => explore.rankIn(tab, drama),
+                      watchedOf: (drama) =>
+                          widget.store.watched(drama.id) != null,
+                      autofocus:
+                          television && hero == null && ShellForeground.of(context),
+                      showScore: tab.id != recommendTab.id,
+                      exploreBlur: true,
+                      onOpen: _open,
+                      onMore: (drama) => quickFollow(context, widget.store, drama),
+                    ),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
