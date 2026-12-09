@@ -14,6 +14,7 @@ class AnnouncementSync {
 
   static const _interval = Duration(seconds: 45);
   static const _introLiveKey = 'intro.live.version.v1';
+  static const _introShownKey = 'intro.shown.version.v1';
   static const _interFpKey = 'inter.shown.fingerprint.v1';
 
   static Timer? _timer;
@@ -42,13 +43,17 @@ class AnnouncementSync {
 
       final intro = IntroPopupConfig.fromJson(data);
       final liveVersion = prefs.getInt(_introLiveKey) ?? 0;
+      final shownVersion = prefs.getInt(_introShownKey) ?? 0;
       final hasIntroContent = intro.image
           ? intro.imageUrl.isNotEmpty
           : (intro.title.isNotEmpty ||
                 intro.text.isNotEmpty ||
                 intro.imageUrl.isNotEmpty);
+      final alreadyShownOnce =
+          intro.oncePerVersion && intro.version == shownVersion;
       if (intro.enabled &&
           hasIntroContent &&
+          !alreadyShownOnce &&
           intro.version != liveVersion) {
         await IntroPopup.showConfig(context, intro);
       }

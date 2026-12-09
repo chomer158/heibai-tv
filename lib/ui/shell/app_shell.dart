@@ -169,6 +169,8 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // 开屏弹窗最先弹：不等首页和站源加载，进来就拉配置弹出来。
+      unawaited(IntroPopup.maybeShow(context));
       startBackgroundStartupTasks(context, widget.store);
       try {
         await offerRestoredModules(context, widget.store);
@@ -185,7 +187,6 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (mounted) await runStartupChecks(context, widget.store);
       if (mounted) await showFirstRunGuide(context, widget.store);
       if (mounted) await InterAd.maybeShow(context);
-      if (mounted) await IntroPopup.maybeShow(context);
       if (mounted) AnnouncementSync.start(context);
     });
   }

@@ -69,6 +69,7 @@ class IntroPopup {
   IntroPopup._();
 
   static const _prefsKey = 'intro.shown.version.v1';
+  static const _liveKey = 'intro.live.version.v1';
 
   /// 启动时调一次；没有配置或已弹过就静默返回。
   static Future<void> maybeShow(BuildContext context) async {
@@ -87,6 +88,11 @@ class IntroPopup {
           prefs.getInt(_prefsKey) == config.version) {
         return;
       }
+      // 先记下「这版弹过了」再弹：用户没点确定就杀掉 App 也不会每次重弹。
+      if (config.oncePerVersion) {
+        await prefs.setInt(_prefsKey, config.version);
+      }
+      await prefs.setInt(_liveKey, config.version);
       await showConfig(context, config);
     } catch (_) {}
   }
@@ -115,7 +121,7 @@ class IntroPopup {
       await prefs.setInt(_prefsKey, config.version);
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('intro.live.version.v1', config.version);
+    await prefs.setInt(_liveKey, config.version);
   }
 }
 
