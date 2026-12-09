@@ -134,7 +134,7 @@ class IntroDialog extends StatefulWidget {
   State<IntroDialog> createState() => _IntroDialogState();
 }
 
-class _IntroDialogState extends State<_IntroDialog> {
+class _IntroDialogState extends State<IntroDialog> {
   Timer? _timer;
   late int _remaining = widget.config.countdown;
 
