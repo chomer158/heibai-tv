@@ -250,6 +250,8 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
   String _error = '';
   File? _file;
 
+  String _speedText = '';
+
   String get _buttonLabel => _file != null
       ? tr('打开安装包')
       : _error.isEmpty
@@ -266,6 +268,7 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
     setState(() {
       _downloading = true;
       _progress = 0;
+      _speedText = '';
       _error = '';
     });
     try {
@@ -281,10 +284,19 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
         }
       }
       if (url.isEmpty) throw StateError(tr('没拿到下载地址，过一会儿再试'));
+      final startedAt = DateTime.now();
       final file = await UpdateDownloader.download(
         url,
         onProgress: (value) {
           if (mounted) setState(() => _progress = value);
+        },
+        onBytes: (received, total) {
+          final seconds = DateTime.now().difference(startedAt).inMilliseconds / 1000;
+          if (seconds < 0.8 || received <= 0) return;
+          final mbps = received / 1024 / 1024 / seconds;
+          if (mounted) {
+            setState(() => _speedText = '${mbps.toStringAsFixed(1)} MB/s');
+          }
         },
       );
       if (!mounted) return;
@@ -436,7 +448,10 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
                         _progress > 0
                             ? tr('已下载 {0}%', [
                                 '${(_progress * 100).toStringAsFixed(0)}',
-                              ])
+                              ]) +
+                                  (_speedText.isEmpty
+                                      ? ''
+                                      : ' · $_speedText')
                             : tr('准备下载…'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(

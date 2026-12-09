@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_language.dart';
+import 'announce_config.dart';
 
 /// 开屏弹窗：后台「开屏弹窗」里配的文字 / 单图公告。
 /// 启动时拉 /ds/config，启用就弹一次；同一个 introVersion 只弹一次。
@@ -69,13 +68,12 @@ class IntroPopupConfig {
 class IntroPopup {
   IntroPopup._();
 
-  static const _host = 'https://f.huajijiang.app/ds/config';
   static const _prefsKey = 'intro.shown.version.v1';
 
   /// 启动时调一次；没有配置或已弹过就静默返回。
   static Future<void> maybeShow(BuildContext context) async {
     try {
-      final config = await _fetch();
+      final config = await fetchConfig();
       if (config == null || !config.enabled) return;
       if (config.image && config.imageUrl.isEmpty) return;
       if (!config.image &&
@@ -89,38 +87,35 @@ class IntroPopup {
           prefs.getInt(_prefsKey) == config.version) {
         return;
       }
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: !config.force,
-        barrierColor: Colors.black54,
-        builder: (context) => _IntroDialog(config: config),
-      );
-      if (config.oncePerVersion) {
-        await prefs.setInt(_prefsKey, config.version);
-      }
+      await showConfig(context, config);
     } catch (_) {}
   }
 
-  static Future<IntroPopupConfig?> _fetch() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    try {
-      final request = await client.getUrl(Uri.parse(_host));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close().timeout(
-        const Duration(seconds: 8),
-      );
-      if (response.statusCode != 200) return null;
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 8));
-      final data = jsonDecode(body);
-      if (data is! Map) return null;
-      return IntroPopupConfig.fromJson(Map<String, dynamic>.from(data));
-    } finally {
-      client.close(force: true);
+  /// 实时轮询用：只取配置，不弹。
+  static Future<IntroPopupConfig?> fetchConfig() async {
+    final data = await AnnounceConfig.fetch();
+    if (data == null) return null;
+    return IntroPopupConfig.fromJson(data);
+  }
+
+  /// 直接弹一份已经取到的配置（启动与实时轮询共用）。
+  static Future<void> showConfig(
+    BuildContext context,
+    IntroPopupConfig config,
+  ) async {
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !config.force,
+      barrierColor: Colors.black54,
+      builder: (context) => _IntroDialog(config: config),
+    );
+    if (config.oncePerVersion) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_prefsKey, config.version);
     }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('intro.live.version.v1', config.version);
   }
 }
 

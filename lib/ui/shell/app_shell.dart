@@ -12,6 +12,7 @@ import '../../follow_updater.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../../remote_config.dart';
+import '../../announcements.dart';
 import '../../inter_ad.dart';
 import '../../intro_popup.dart';
 import '../../remote_sources.dart';
@@ -185,6 +186,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted) await showFirstRunGuide(context, widget.store);
       if (mounted) await InterAd.maybeShow(context);
       if (mounted) await IntroPopup.maybeShow(context);
+      if (mounted) AnnouncementSync.start(context);
     });
   }
 
@@ -216,6 +218,7 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    AnnouncementSync.stop();
     WidgetsBinding.instance.removeObserver(this);
     _updateTimer?.cancel();
     FocusManager.instance.removeListener(_followFocus);

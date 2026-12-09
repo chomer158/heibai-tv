@@ -110,13 +110,13 @@ func TestResolveUpdateDownloadSelectsHealthyMirror(t *testing.T) {
 	defer slowMirror.Close()
 
 	fastMirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Range") != "bytes=0-0" {
+		if !strings.HasPrefix(r.Header.Get("Range"), "bytes=") {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 		w.WriteHeader(http.StatusPartialContent)
-		_, _ = w.Write([]byte("P"))
+		_, _ = w.Write(make([]byte, 1024))
 	}))
 	defer fastMirror.Close()
 

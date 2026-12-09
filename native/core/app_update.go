@@ -296,26 +296,35 @@ func (engine *nativeEngine) resolveUpdateDownload(ctx context.Context, directURL
 	defer cancel()
 
 	type probeResult struct {
-		url string
-		err error
+		url   string
+		speed int64
+		err   error
 	}
 	results := make(chan probeResult, len(releaseMirrorPrefixes))
 	for _, mirror := range releaseMirrorPrefixes {
 		candidate := strings.TrimRight(mirror, "/") + "/" + directURL
 		go func(target string) {
-			err := engine.probeReleaseMirror(probeCtx, target)
-			results <- probeResult{url: target, err: err}
+			speed, err := engine.probeReleaseMirror(probeCtx, target)
+			results <- probeResult{url: target, speed: speed, err: err}
 		}(candidate)
 	}
 
+	var best string
+	var bestSpeed int64 = -1
 	var lastErr error
 	for range releaseMirrorPrefixes {
 		result := <-results
-		if result.err == nil {
-			cancel()
-			return result.url, nil
+		if result.err != nil {
+			lastErr = result.err
+			continue
 		}
-		lastErr = result.err
+		if result.speed > bestSpeed {
+			bestSpeed = result.speed
+			best = result.url
+		}
+	}
+	if best != "" {
+		return best, nil
 	}
 	if lastErr != nil {
 		return "", fmt.Errorf("镜像测速失败：%w", lastErr)
@@ -323,25 +332,36 @@ func (engine *nativeEngine) resolveUpdateDownload(ctx context.Context, directURL
 	return "", errors.New("所有镜像源均不可用")
 }
 
-func (engine *nativeEngine) probeReleaseMirror(ctx context.Context, target string) error {
+// probeReleaseMirror 不再只看「能不能通」，而是拉一小段真实数据测速度，
+// 避免并发探测时第一个回包的慢镜像被选中。
+func (engine *nativeEngine) probeReleaseMirror(ctx context.Context, target string) (int64, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	request.Header.Set("Range", "bytes=0-0")
+	request.Header.Set("Range", "bytes=0-131071")
+	started := time.Now()
 	response, err := engine.downloader.client.Do(request)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusPartialContent && response.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", response.StatusCode)
+		return 0, fmt.Errorf("HTTP %d", response.StatusCode)
 	}
 	contentType := strings.ToLower(strings.TrimSpace(response.Header.Get("Content-Type")))
 	if strings.HasPrefix(contentType, "text/html") {
-		return errors.New("返回了网页而非安装包")
+		return 0, errors.New("返回了网页而非安装包")
 	}
-	return nil
+	read, _ := io.Copy(io.Discard, io.LimitReader(response.Body, 128<<10))
+	if read <= 0 {
+		return 0, errors.New("没有读到安装包数据")
+	}
+	elapsed := time.Since(started).Seconds()
+	if elapsed < 0.05 {
+		elapsed = 0.05
+	}
+	return int64(float64(read) / elapsed), nil
 }
 
 func (engine *nativeEngine) fetchLatest(ctx context.Context, server string) (nativeUpdate, error) {

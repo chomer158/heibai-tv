@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'announce_config.dart';
 
 /// 开屏广告弹窗：后台「首页广告 → 开屏广告弹窗」里配的整屏广告。
 /// 打开 App 后盖在首页上，右上角「跳过 Ns」倒计时，点广告图跳链接。
@@ -23,6 +23,10 @@ class InterAdConfig {
   final int skipSeconds;
   final bool oncePerDay;
 
+  /// 广告内容的指纹：图/链接/跳过秒数/频率任一变了就算新广告。
+  String get fingerprint =>
+      '$imageUrl|$link|$skipSeconds|${oncePerDay ? 1 : 0}';
+
   factory InterAdConfig.fromJson(Map<String, dynamic> json) {
     final skip = json['interSkip'] is num
         ? (json['interSkip'] as num).toInt()
@@ -40,55 +44,53 @@ class InterAdConfig {
 class InterAd {
   InterAd._();
 
-  static const _host = 'https://f.huajijiang.app/ds/config';
   static const _prefsKey = 'inter.shown.date.v1';
+  static const _fpKey = 'inter.shown.fingerprint.v1';
 
   /// App 启动后调一次；没配置、图片空、今天已弹过就返回。
   static Future<void> maybeShow(BuildContext context) async {
     try {
-      final config = await _fetch();
+      final config = await fetchConfig();
       if (config == null || !config.enabled || config.imageUrl.isEmpty) {
         return;
       }
       final prefs = await SharedPreferences.getInstance();
       final today = _dayKey(DateTime.now());
       if (config.oncePerDay && prefs.getString(_prefsKey) == today) return;
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: Colors.black,
-        useSafeArea: false,
-        builder: (context) => _InterAdDialog(config: config),
-      );
-      if (config.oncePerDay) await prefs.setString(_prefsKey, today);
+      await showConfig(context, config);
     } catch (_) {}
+  }
+
+  /// 实时轮询用：只取配置，不弹。
+  static Future<InterAdConfig?> fetchConfig() async {
+    final data = await AnnounceConfig.fetch();
+    if (data == null) return null;
+    return InterAdConfig.fromJson(data);
+  }
+
+  /// 直接弹一份已经取到的广告（启动与实时轮询共用）。
+  static Future<void> showConfig(
+    BuildContext context,
+    InterAdConfig config,
+  ) async {
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black,
+      useSafeArea: false,
+      builder: (context) => _InterAdDialog(config: config),
+    );
+    final prefs = await SharedPreferences.getInstance();
+    if (config.oncePerDay) {
+      await prefs.setString(_prefsKey, _dayKey(DateTime.now()));
+    }
+    await prefs.setString(_fpKey, config.fingerprint);
   }
 
   static String _dayKey(DateTime time) =>
       '${time.year}-${time.month.toString().padLeft(2, '0')}-'
       '${time.day.toString().padLeft(2, '0')}';
-
-  static Future<InterAdConfig?> _fetch() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    try {
-      final request = await client.getUrl(Uri.parse(_host));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close().timeout(
-        const Duration(seconds: 8),
-      );
-      if (response.statusCode != 200) return null;
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 8));
-      final data = jsonDecode(body);
-      if (data is! Map) return null;
-      return InterAdConfig.fromJson(Map<String, dynamic>.from(data));
-    } finally {
-      client.close(force: true);
-    }
-  }
 }
 
 class _InterAdDialog extends StatefulWidget {

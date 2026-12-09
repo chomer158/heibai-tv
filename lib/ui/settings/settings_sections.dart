@@ -756,6 +756,7 @@ class SettingsSection extends StatelessWidget {
             value: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
           ),
           const _UpdateCheckTile(),
+          const _ModulesTile(),
           SwitchTile(
             title: tr('启动时检查更新'),
             subtitle: tr('应用或已安装站源有新版本时启动提示，可忽略指定版本'),
@@ -786,6 +787,51 @@ class SettingsSection extends StatelessWidget {
       ],
     ),
   ];
+}
+
+class _ModulesTile extends StatefulWidget {
+  const _ModulesTile();
+
+  @override
+  State<_ModulesTile> createState() => _ModulesTileState();
+}
+
+class _ModulesTileState extends State<_ModulesTile> {
+  String _versions = '';
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final list = await AppScope.of(context).repository.modules();
+      final installed = list.where((m) => m.installed).toList();
+      if (!mounted) return;
+      setState(() {
+        _versions = installed.isEmpty
+            ? tr('还没有安装站源模块')
+            : installed.map((m) => '${m.name} ${m.version}').join(' · ');
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _versions = tr('读取失败，稍后再看'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsTile(
+      title: tr('站源模块'),
+      subtitle: _versions.isEmpty ? tr('读取中…') : _versions,
+      value: tr('自动更新'),
+    );
+  }
 }
 
 class _UpdateCheckTile extends StatefulWidget {

@@ -10,6 +10,7 @@ class UpdateDownloader {
   static Future<File> download(
     String url, {
     void Function(double progress)? onProgress,
+    void Function(int received, int total)? onBytes,
   }) async {
     final directory = Directory('${(await getTemporaryDirectory()).path}/updates');
     await directory.create(recursive: true);
@@ -31,6 +32,7 @@ class UpdateDownloader {
           sink.add(chunk);
           received += chunk.length;
           if (total > 0) onProgress?.call((received / total).clamp(0, 1));
+          onBytes?.call(received, total);
         }
       } finally {
         await sink.flush();
