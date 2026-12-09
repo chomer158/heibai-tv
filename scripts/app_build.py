@@ -29,11 +29,6 @@ class AppBuild:
     def package_version_suffix(self):
         return os.environ.get('PACKAGE_VERSION_SUFFIX', '').strip()
 
-    @staticmethod
-    def public_version(version):
-        """对外展示/文件名/tag 用 1.1.103，内部仍保留 +build 给安卓 versionCode。"""
-        return version.split('+', 1)[0].strip()
-
     @property
     def flutter_arguments(self):
         # Dart 代码混淆：符号名替换成短名，并单独导出符号表（符号表只留在构建机，
