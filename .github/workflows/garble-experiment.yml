@@ -50,3 +50,31 @@ jobs:
           fi
           echo "=== sizes ==="
           stat -c '%n %s' /tmp/libduanju_plain.so /tmp/libduanju_garble.so
+      - name: Runtime smoke test (ctypes)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ctypes, json, os, shutil
+          for label, path in [("plain", "/tmp/libduanju_plain.so"), ("garble", "/tmp/libduanju_garble.so")]:
+              base = "/tmp/dj-" + label
+              shutil.rmtree(base, ignore_errors=True)
+              os.makedirs(base + "/data", exist_ok=True)
+              os.makedirs(base + "/cache", exist_ok=True)
+              os.makedirs(base + "/downloads", exist_ok=True)
+              lib = ctypes.CDLL(path)
+              lib.DuanjuRequest.restype = ctypes.c_void_p
+              lib.DuanjuRequest.argtypes = [ctypes.c_char_p]
+              lib.DuanjuFree.argtypes = [ctypes.c_void_p]
+              payload = json.dumps({
+                  "action": "initialize",
+                  "directory": base + "/data",
+                  "cache": base + "/cache",
+                  "downloads": base + "/downloads",
+              }).encode()
+              ptr = lib.DuanjuRequest(payload)
+              text = ctypes.string_at(ptr).decode()
+              lib.DuanjuFree(ptr)
+              print(label, "ok=" + str('"ok":true' in text), text[:160])
+              assert '"ok":true' in text, label + " initialize failed"
+          print("RUNTIME_OK")
+          PY
