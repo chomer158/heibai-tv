@@ -331,10 +331,7 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if (_error.isNotEmpty) _staleNotice(context),
             // 吃瓜源（每日大赛）走「一条一条往下」的列表排版，别的源保持原样。
             if (widget.store.source == 'wmeirida1') ...[
-              if (_categories.length > 1) ...[
-                const SizedBox(height: 14),
-                _categoryChipsWrap(context),
-              ],
+              // 首页不放分类（分类留在发现页），这里只走推荐列表。
               if (_ads.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 AdCarousel(ads: _ads, onOpen: _openAd),
