@@ -114,7 +114,7 @@ class IntroPopup {
       context: context,
       barrierDismissible: !config.force,
       barrierColor: Colors.black54,
-      builder: (context) => _IntroDialog(config: config),
+      builder: (context) => IntroDialog(config: config),
     );
     if (config.oncePerVersion) {
       final prefs = await SharedPreferences.getInstance();
@@ -125,13 +125,13 @@ class IntroPopup {
   }
 }
 
-class _IntroDialog extends StatefulWidget {
-  const _IntroDialog({required this.config});
+class IntroDialog extends StatefulWidget {
+  const IntroDialog({super.key, required this.config});
 
   final IntroPopupConfig config;
 
   @override
-  State<_IntroDialog> createState() => _IntroDialogState();
+  State<IntroDialog> createState() => _IntroDialogState();
 }
 
 class _IntroDialogState extends State<_IntroDialog> {

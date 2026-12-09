@@ -15,6 +15,7 @@ import '../../remote_config.dart';
 import '../../announcements.dart';
 import '../../inter_ad.dart';
 import '../../intro_popup.dart';
+import '../../update_notice.dart';
 import '../../remote_sources.dart';
 import '../../startup_flow.dart';
 import '../app_scope.dart';
@@ -170,7 +171,11 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       // 开屏弹窗最先弹：不等首页和站源加载，进来就拉配置弹出来。
-      unawaited(IntroPopup.maybeShow(context));
+      // 更新通告排在后面：只对「刚更新到这版」的人弹一次，别和开屏弹窗叠在一起。
+      unawaited(() async {
+        await IntroPopup.maybeShow(context);
+        if (context.mounted) await UpdateNotice.maybeShow(context);
+      }());
       startBackgroundStartupTasks(context, widget.store);
       try {
         await offerRestoredModules(context, widget.store);
