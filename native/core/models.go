@@ -53,6 +53,14 @@ type Drama struct {
 	Tags              []string           `json:"tags,omitempty"`
 	ReleaseStatus     string             `json:"releaseStatus,omitempty"`
 	SortMetadata      *sortMetadataState `json:"sortMetadata,omitempty"`
+	Content           []DramaContent     `json:"content,omitempty"`
+}
+
+// DramaContent 是详情页正文里的一段文字或一张图，按原顺序往下排。
+type DramaContent struct {
+	Type string `json:"type,omitempty"`
+	Text string `json:"text,omitempty"`
+	URL  string `json:"url,omitempty"`
 }
 
 func (d Drama) DisplayTitle() string {
