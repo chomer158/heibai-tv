@@ -9,6 +9,7 @@ import 'remote_config.dart';
 import 'diary_service.dart';
 import 'download_preferences.dart';
 import 'follow_state.dart';
+import 'follow_update_log.dart';
 import 'local_files.dart';
 import 'local_profiles.dart';
 import 'local_snapshot.dart';
@@ -84,6 +85,7 @@ class LocalStore extends ChangeNotifier {
   Map<String, Drama> _favorites = {};
   Map<String, FollowState> _followStates = {};
   Map<String, FollowCheck> _followChecks = {};
+  List<FollowUpdateEvent> _followUpdates = [];
   SyncMeta _syncMeta = const SyncMeta();
   final List<void Function(bool immediate)> _syncListeners = [];
   Map<String, Object?> _settings = {};
@@ -367,6 +369,7 @@ class LocalStore extends ChangeNotifier {
     _favorites.clear();
     _followStates.clear();
     _followChecks = {};
+    _followUpdates = [];
     _syncMeta = const SyncMeta();
     _userSettings = {};
     if (_configurationError != null) return;
@@ -400,6 +403,11 @@ class LocalStore extends ChangeNotifier {
         _followChecks[entry.key] = FollowCheck.fromJson(entry.value);
       } catch (_) {}
     }
+    final updates = _rows(await _readFile(_userFile(id, 'followUpdates')));
+    _followUpdates = trimFollowUpdates([
+      for (final row in updates)
+        if (FollowUpdateEvent.fromJson(row) case final event?) event,
+    ]);
     try {
       _syncMeta = SyncMeta.fromJson(await _readFile(_userFile(id, 'syncMeta')));
     } catch (_) {
@@ -437,6 +445,7 @@ class LocalStore extends ChangeNotifier {
     _favorites.clear();
     _followStates.clear();
     _followChecks = {};
+    _followUpdates = [];
     _syncMeta = const SyncMeta();
     _userSettings = {};
     _epoch++;
@@ -581,6 +590,10 @@ class LocalStore extends ChangeNotifier {
   }
 
   Map<String, FollowCheck> get followChecks => Map.of(_followChecks);
+
+  /// 追剧更新流水（新的在前），给追剧日历按天汇总。
+  List<FollowUpdateEvent> get followUpdates =>
+      List.unmodifiable(_followUpdates);
 
   Future<void> saveFollowChecks(
     Map<String, FollowCheck> checks, {
@@ -828,9 +841,10 @@ class LocalStore extends ChangeNotifier {
 
   List<String> get recentSearches {
     if (locked) return const [];
-    return _list(
-      _userSettings['recentSearches'],
-    ).whereType<String>().take(webDavMaxRecentSearches).toList();
+    return _list(_userSettings['recentSearches'])
+        .whereType<String>()
+        .take(webDavMaxRecentSearches)
+        .toList();
   }
 
   Future<void> _saveSettings(Map<String, Object?> settings) async {
@@ -1440,10 +1454,23 @@ class LocalStore extends ChangeNotifier {
       final history = Map.of(_history);
       final states = Map.of(_followStates);
       var favoritesChanged = false, historyChanged = false;
+      final freshUpdates = <FollowUpdateEvent>[];
       for (final drama in updates) {
         if (!allowsSource(drama.source)) continue;
         if (favorites[drama.id] case final favorite?) {
           final merged = favorite.merge(drama);
+          if (favorite.episodes > 0 && merged.episodes > favorite.episodes) {
+            freshUpdates.add(
+              FollowUpdateEvent(
+                dramaId: merged.id,
+                title: merged.title,
+                source: merged.source,
+                fromEpisode: favorite.episodes,
+                toEpisode: merged.episodes,
+                at: DateTime.now(),
+              ),
+            );
+          }
           if (jsonEncode(merged) != jsonEncode(favorite)) {
             favorites[drama.id] = merged;
             favoritesChanged = true;
@@ -1465,11 +1492,25 @@ class LocalStore extends ChangeNotifier {
         }
       }
       final statesChanged = jsonEncode(states) != jsonEncode(_followStates);
-      if (!favoritesChanged && !historyChanged && !statesChanged) return;
+      if (!favoritesChanged &&
+          !historyChanged &&
+          !statesChanged &&
+          freshUpdates.isEmpty) {
+        return;
+      }
       if (statesChanged || favoritesChanged) {
         await _saveFavorites(favorites, states);
       }
       if (historyChanged) await _saveHistory(history.values);
+      if (freshUpdates.isNotEmpty) {
+        _followUpdates = trimFollowUpdates([
+          ...freshUpdates,
+          ..._followUpdates,
+        ]);
+        await _write(_userFile(_current, 'followUpdates'), [
+          for (final event in _followUpdates) event.toJson(),
+        ]);
+      }
       _notify();
       _notifySync(immediate: false);
     });
@@ -2013,12 +2054,14 @@ class LocalStore extends ChangeNotifier {
       'savedAt': DateTime.now().toIso8601String(),
       'history': await _readFile(_userFile(id, 'history')) ?? const <Object?>[],
       'favorites':
-          await _readFile(_userFile(id, 'favorites')) ?? const <String, Object?>{},
+          await _readFile(_userFile(id, 'favorites')) ??
+          const <String, Object?>{},
       'followChecks':
           await _readFile(_userFile(id, 'followChecks')) ??
           const <String, Object?>{},
       'syncMeta':
-          await _readFile(_userFile(id, 'syncMeta')) ?? const <String, Object?>{},
+          await _readFile(_userFile(id, 'syncMeta')) ??
+          const <String, Object?>{},
       'collections': preferences.getString('collections.v1.$id') ?? '',
     };
   }
@@ -2078,9 +2121,8 @@ class LocalStore extends ChangeNotifier {
         if (_configurationError == null) throw StateError(tr('请从设置中恢复备份'));
         final data = validateBackup(content);
         final originalAdmin = await _originalAdmin();
-        final backupAdmin = _readProfiles(
-          data['profiles'],
-        ).firstWhere((profile) => profile.admin);
+        final backupAdmin = _readProfiles(data['profiles'])
+            .firstWhere((profile) => profile.admin);
         final verifier = originalAdmin?.protected == true
             ? originalAdmin!
             : backupAdmin;

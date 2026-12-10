@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
 import '../../explore_feed.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../source_categories.dart';
 import '../app_scope.dart';
 import '../cover_blur.dart';
 import '../shell/app_shell.dart';
@@ -30,6 +32,7 @@ import 'ad_carousel.dart';
 import 'explore_hero.dart';
 import 'home_sections.dart';
 import 'source_actions.dart';
+import '../search/ai_search_page.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key, required this.store});
@@ -136,10 +139,7 @@ class ExplorePageState extends State<ExplorePage> {
   /// 全部分类：打开独立的分类页（像鹿谷的版块页），不再是糊成一团的弹层。
   Future<void> _pickCategory(BuildContext anchor) async {
     final explore = _explore!;
-    await openPage<void>(
-      context,
-      (_) => CategoryPage(explore: explore),
-    );
+    await openPage<void>(context, (_) => CategoryPage(explore: explore));
   }
 
   void _searchSubmitted(SourceSite source, String query) {
@@ -284,6 +284,14 @@ class ExplorePageState extends State<ExplorePage> {
                           ),
                     ],
                     actions: [
+                      BarButton(
+                        icon: Icons.auto_awesome_rounded,
+                        tooltip: tr('AI 搜索'),
+                        onPressed: () => openPage<void>(
+                          context,
+                          (_) => AiSearchPage(store: widget.store),
+                        ),
+                      ),
                       if (desktop)
                         BarButton(
                           icon: Icons.refresh_rounded,
@@ -508,8 +516,8 @@ class ExplorePageState extends State<ExplorePage> {
             child: hero,
           );
     final picks = _dailyPicks(feed.items);
-    // 吃瓜源（每日大赛）用一条一条的列表排版，别的源保持网格。
-    final gossip = explore.source?.id == 'wmeirida1';
+    // 吃瓜源用一条一条的列表排版，别的源保持网格。
+    final gossip = isFeedSource(explore.source?.id);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scroll = CustomScrollView(
@@ -584,11 +592,14 @@ class ExplorePageState extends State<ExplorePage> {
                       watchedOf: (drama) =>
                           widget.store.watched(drama.id) != null,
                       autofocus:
-                          television && hero == null && ShellForeground.of(context),
+                          television &&
+                          hero == null &&
+                          ShellForeground.of(context),
                       showScore: tab.id != recommendTab.id,
                       exploreBlur: true,
                       onOpen: _open,
-                      onMore: (drama) => quickFollow(context, widget.store, drama),
+                      onMore: (drama) =>
+                          quickFollow(context, widget.store, drama),
                     ),
             ),
             SliverPadding(
@@ -676,11 +687,12 @@ class ExplorePageState extends State<ExplorePage> {
     if (items.isEmpty) return const [];
     final now = DateTime.now();
     final day = now.year * 1000 + now.month * 40 + now.day;
-    final sorted = [...items]..sort((a, b) {
-      final ka = (a.id.hashCode ^ day) & 0x7fffffff;
-      final kb = (b.id.hashCode ^ day) & 0x7fffffff;
-      return ka.compareTo(kb);
-    });
+    final sorted = [...items]
+      ..sort((a, b) {
+        final ka = (a.id.hashCode ^ day) & 0x7fffffff;
+        final kb = (b.id.hashCode ^ day) & 0x7fffffff;
+        return ka.compareTo(kb);
+      });
     return sorted.take(6).toList();
   }
 }
@@ -743,16 +755,10 @@ class _GenreRow extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(inset, 2, inset, 2),
       child: FacetRow(
         label: tr('题材'),
-        options: [
-          for (final tab in tabs) FacetOption(tab.id, tab.name),
-        ],
+        options: [for (final tab in tabs) FacetOption(tab.id, tab.name)],
         selectedId: selectedId,
         onSelected: onSelected,
       ),
     );
   }
 }
-
-
-
-

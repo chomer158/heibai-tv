@@ -9,6 +9,7 @@ import '../../local_store.dart';
 import '../../models.dart';
 import '../../proxy_core.dart';
 import '../../source_catalog.dart';
+import '../../source_categories.dart';
 import '../../startup_flow.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
@@ -329,8 +330,8 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (_items.isNotEmpty) ...[
             if (_loading) _refreshLine(context),
             if (_error.isNotEmpty) _staleNotice(context),
-            // 吃瓜源（每日大赛）走「一条一条往下」的列表排版，别的源保持原样。
-            if (widget.store.source == 'wmeirida1') ...[
+            // 吃瓜源走「一条一条往下」的列表排版，别的源保持原样。
+            if (isFeedSource(widget.store.source)) ...[
               // 首页不放分类（分类留在发现页），这里只走推荐列表。
               if (_ads.isNotEmpty) ...[
                 const SizedBox(height: 16),

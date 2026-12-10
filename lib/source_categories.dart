@@ -20,6 +20,16 @@ const Map<String, String> builtinSourceCategories = {
 /// 分类的显示顺序；没归宿的排最后。
 const List<String> sourceCategoryOrder = ['短剧', '动漫', '影视', '其他'];
 
+/// 吃瓜类站源：首页和发现页用「一条一条往下」的列表排版。
+/// 后台把分类标成「吃瓜」的源自动算进来；每日大赛后台分类是「其他」，单独兜底。
+const Set<String> _feedSourceIds = {'wmeirida1', 'wc547a8e9'};
+
+bool isFeedSource(String? id) {
+  if (id == null || id.isEmpty) return false;
+  if (RemoteSources.categoryOf(id) == '吃瓜') return true;
+  return _feedSourceIds.contains(id);
+}
+
 /// 取一个站源的类型：后台标的优先，其次是内置表，都没有就当「其他」。
 String sourceCategoryOf(String id) {
   final remote = RemoteSources.categoryOf(id);

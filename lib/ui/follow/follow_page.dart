@@ -17,6 +17,7 @@ import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
+import 'follow_calendar_page.dart';
 
 typedef _View = ({
   List<Drama> follows,
@@ -107,9 +108,7 @@ class _FollowPageState extends State<FollowPage> {
         : selected.length == 1
         ? tr('取消追剧该系列（共 {0} 季）？', [ids.length])
         : tr('取消追剧 {0} 项（共 {1} 季）？', [selected.length, ids.length]);
-    final content = hasSeries
-        ? tr('将取消所选系列中全部已追季，观看记录会保留。')
-        : tr('观看记录会保留。');
+    final content = hasSeries ? tr('将取消所选系列中全部已追季，观看记录会保留。') : tr('观看记录会保留。');
     final colors = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -188,6 +187,18 @@ class _FollowPageState extends State<FollowPage> {
   );
 
   Set<String> _ids(_View view) => {for (final entry in view.shown) entry.key};
+
+  void _openCalendar() =>
+      openPage<void>(context, (_) => FollowCalendarPage(store: widget.store));
+
+  Widget _calendarButton() => FocusRing(
+    radius: 20,
+    child: IconButton(
+      tooltip: tr('追剧日历'),
+      onPressed: _openCalendar,
+      icon: const Icon(Icons.calendar_month_rounded),
+    ),
+  );
 
   Widget _search({FocusNode? focusNode}) => SearchField(
     hint: tr('搜索追剧'),
@@ -327,7 +338,10 @@ class _FollowPageState extends State<FollowPage> {
                   ? PageHeader(
                       key: const ValueKey(false),
                       title: tr('追剧'),
-                      actions: [_editButtonFor(view, icon: false)],
+                      actions: [
+                        _calendarButton(),
+                        _editButtonFor(view, icon: false),
+                      ],
                     )
                   : PageHeader(
                       key: const ValueKey(true),
@@ -384,6 +398,7 @@ class _FollowPageState extends State<FollowPage> {
                                 ),
                                 child: _search(),
                               ),
+                              _calendarButton(),
                               _editButtonFor(view),
                             ],
                           ),
@@ -464,6 +479,7 @@ class _FollowPageState extends State<FollowPage> {
                                 ),
                               ),
                               const Spacer(),
+                              _calendarButton(),
                               _editButtonFor(view),
                             ]
                           : [
@@ -573,9 +589,9 @@ class _FollowPageState extends State<FollowPage> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -678,9 +694,7 @@ class _FollowPageState extends State<FollowPage> {
       badge: entry.updateBadge,
       cornerBadge: cornerBadge,
       selected: selection?.contains(entry.key),
-      onTap: selection == null
-          ? () => _open(entry)
-          : () => _toggle(entry.key),
+      onTap: selection == null ? () => _open(entry) : () => _toggle(entry.key),
       onMore: selection == null
           ? () => setState(() => _selection = {entry.key})
           : null,
