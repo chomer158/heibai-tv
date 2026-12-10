@@ -25,8 +25,10 @@ class UpdateNotice {
       // 自动核实最新版本：只有「已经更新到最新版」才弹。
       final current = await currentAppVersion();
       final repository = AppScope.of(context).repository;
-      final latest = await repository.checkUpdate(current);
-      final latestVersion = (latest?.version ?? '').trim();
+      // checkUpdate 只在「有新版」时返回内容；用一个极低版本号去问，
+      // 才能拿到清单里的最新版本，再和当前版本比对。
+      final probe = await repository.checkUpdate('0.0.0+0');
+      final latestVersion = (probe?.version ?? '').trim();
       if (latestVersion.isEmpty) return;
       if (latestVersion != current) return;
 
