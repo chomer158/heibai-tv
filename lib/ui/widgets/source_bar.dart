@@ -10,7 +10,7 @@ class SourceBar extends StatelessWidget {
   const SourceBar({
     super.key,
     required this.source,
-    required this.onSwitchSource,
+    this.onSwitchSource,
     required this.onOpenSearch,
     required this.onSearchSubmitted,
     this.searchController,
@@ -24,7 +24,8 @@ class SourceBar extends StatelessWidget {
   final List<Widget> leading;
   final String source;
   final String? title;
-  final void Function(BuildContext anchor) onSwitchSource;
+  /// 健康模式下传 null：换源按钮整个不显示。
+  final void Function(BuildContext anchor)? onSwitchSource;
   final VoidCallback onOpenSearch;
   final ValueChanged<String> onSearchSubmitted;
   final TextEditingController? searchController;
@@ -37,13 +38,16 @@ class SourceBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final form = AppScope.formFactorOf(context);
     final hint = tr('在 {0} 中搜索', [source]);
-    final switcher = Builder(
-      builder: (anchor) => BarButton(
-        icon: Icons.public_rounded,
-        tooltip: tr('切换站源'),
-        onPressed: () => onSwitchSource(anchor),
-      ),
-    );
+    final switchSource = onSwitchSource;
+    final switcher = switchSource == null
+        ? null
+        : Builder(
+            builder: (anchor) => BarButton(
+              icon: Icons.public_rounded,
+              tooltip: tr('切换站源'),
+              onPressed: () => switchSource(anchor),
+            ),
+          );
     final search = BarButton(
       icon: Icons.search_rounded,
       tooltip: hint,
@@ -52,13 +56,18 @@ class SourceBar extends StatelessWidget {
     return switch (form) {
       FormFactor.phone || FormFactor.pad => PageHeader(
         title: title ?? source,
-        actions: [...leading, switcher, search, ...actions],
+        actions: [
+          ...leading,
+          ?switcher,
+          search,
+          ...actions,
+        ],
       ),
       FormFactor.window => PageHeader(
         title: title ?? source,
         actions: [
           ...leading,
-          switcher,
+          ?switcher,
           const SizedBox(width: 4),
           _RecentSearchField(
             width: MediaQuery.sizeOf(context).width >= 900 ? 320 : 240,
@@ -83,7 +92,7 @@ class SourceBar extends StatelessWidget {
               source,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            switcher,
+            ?switcher,
             search,
             ...actions,
           ],

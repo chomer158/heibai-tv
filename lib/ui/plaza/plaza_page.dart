@@ -30,7 +30,9 @@ class _PlazaPageState extends State<PlazaPage> {
   }
 
   Future<void> _load() async {
-    final posts = await DramaPlaza.list();
+    final posts = await DramaPlaza.list(
+      source: widget.store.healthMode ? 'hongguo' : null,
+    );
     if (!mounted) return;
     setState(() {
       _loading = false;

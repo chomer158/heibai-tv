@@ -980,6 +980,8 @@ class PlaybackSession extends ChangeNotifier {
   /// 只按顺序试，不随机——随机容易反复抽到同一个坏源，还慢。
   Future<bool> _hopSource(String reason, double position) async {
     if (_closed || !_foreground) return false;
+    // 健康模式只认红果：不自动跳到别的站源。
+    if (store.healthMode) return false;
     final current = detail.drama;
     if (local || _index >= detail.episodes.length) return false;
     final episode = detail.episodes[_index];

@@ -526,6 +526,7 @@ class LocalStore extends ChangeNotifier {
 
   bool allowsSource(String source) =>
       !locked &&
+      (healthMode ? source == 'hongguo' : true) &&
       SourceSite.isAvailable(source) &&
       profile.allows(source) &&
       sourceEnabled(source);
@@ -684,6 +685,83 @@ class LocalStore extends ChangeNotifier {
   bool get historyTab => _backupFlag('historyTab');
 
   bool get onboarded => _userSettings['onboarded'] == true;
+
+  /// 健康模式：开启后只显示红果短剧、不能换源，广场只看红果分享。
+  /// 退出要用开启时设的密码；忘了可以拿幻想乐园账号密码重置。
+  bool get healthMode => _userSettings['healthMode'] == true;
+  String get _healthPass => switch (_userSettings['healthPass']) {
+    final String value => value,
+    _ => '',
+  };
+  bool get healthModeReady => healthMode && _healthPass.isNotEmpty;
+
+  Future<void> enableHealthMode(String password) {
+    final clean = password.trim();
+    if (clean.length < 4) {
+      return Future.error(StateError(tr('密码至少 4 位')));
+    }
+    if (!accountSignedIn) {
+      return Future.error(StateError(tr('先登录幻想乐园账号再用健康模式')));
+    }
+    final epoch = _epoch;
+    return _queue(() async {
+      if (locked || epoch != _epoch) {
+        throw StateError(tr('当前用户已变更，请重试'));
+      }
+      final hash = await _pinHasher(clean, profile.salt);
+      final settings = {
+        ..._userSettings,
+        'healthMode': true,
+        'healthPass': hash,
+        'source': 'hongguo',
+      };
+      await _write(_userFile(_current, 'settings'), settings);
+      _userSettings = settings;
+      _notify();
+    });
+  }
+
+  Future<bool> checkHealthPassword(String password) async {
+    if (!healthModeReady) return false;
+    final hash = await _pinHasher(password.trim(), profile.salt);
+    return hash == _healthPass;
+  }
+
+  Future<void> disableHealthMode(String password) async {
+    if (!await checkHealthPassword(password)) {
+      throw StateError(tr('健康模式密码不正确'));
+    }
+    final epoch = _epoch;
+    await _queue(() async {
+      if (locked || epoch != _epoch) {
+        throw StateError(tr('当前用户已变更，请重试'));
+      }
+      final settings = {..._userSettings, 'healthMode': false};
+      settings.remove('healthPass');
+      await _write(_userFile(_current, 'settings'), settings);
+      _userSettings = settings;
+      _notify();
+    });
+  }
+
+  Future<void> resetHealthPassword(String password) async {
+    final clean = password.trim();
+    if (clean.length < 4) {
+      throw StateError(tr('密码至少 4 位'));
+    }
+    final epoch = _epoch;
+    await _queue(() async {
+      if (locked || epoch != _epoch) {
+        throw StateError(tr('当前用户已变更，请重试'));
+      }
+      final hash = await _pinHasher(clean, profile.salt);
+      final settings = {..._userSettings, 'healthPass': hash};
+      await _write(_userFile(_current, 'settings'), settings);
+      _userSettings = settings;
+      _notify();
+    });
+  }
+
   bool get exploreBanner => _backupFlag('exploreBanner');
   bool get pureBlack => _backupFlag('pureBlack');
   bool get translateContent => _backupFlag('translateContent');
@@ -713,6 +791,7 @@ class LocalStore extends ChangeNotifier {
 
   String get source {
     if (locked) return '';
+    if (healthMode) return 'hongguo';
     final value = _userSettings['source'];
     if (sources.any((site) => site.id == value)) return value as String;
     // 没选过源时：先看远端配置指定的默认源，没有再回红果
@@ -878,6 +957,9 @@ class LocalStore extends ChangeNotifier {
   });
 
   Future<void> setSource(String value) {
+    if (healthMode && value != 'hongguo') {
+      return Future.error(StateError(tr('健康模式下只能看红果短剧')));
+    }
     if (!allowsSource(value)) {
       return Future.error(StateError(tr('当前用户没有此站源权限')));
     }

@@ -83,9 +83,14 @@ class DramaPlaza {
     }
   }
 
+  /// [source] 非空时只看这个站源的分享（健康模式传 hongguo）。
   /// null 表示没连上（页面显示重试），空列表表示还没人分享。
-  static Future<List<PlazaPost>?> list() async {
-    final data = await _call('/feed?limit=40');
+  static Future<List<PlazaPost>?> list({String? source}) async {
+    final filter = (source ?? '').trim();
+    final query = filter.isEmpty
+        ? '/feed?limit=40'
+        : '/feed?limit=40&source=${Uri.encodeQueryComponent(filter)}';
+    final data = await _call(query);
     final items = data?['items'];
     if (items is! List) return null;
     return items

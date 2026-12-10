@@ -28,6 +28,7 @@ import 'backup_actions.dart';
 import 'boss_key_tile.dart';
 import 'diary_view.dart';
 import 'settings_rows.dart';
+import 'health_mode_card.dart';
 import 'player_bindings_settings.dart';
 import 'proxy_subscription_card.dart';
 import 'storage_view.dart';
@@ -43,6 +44,7 @@ enum SettingsGroup {
   storage('存储', Icons.folder_outlined),
   backup('备份', Icons.cloud_sync_outlined),
   proxy('代理', Icons.language_rounded),
+  health('健康', Icons.health_and_safety_outlined),
   users('用户', Icons.manage_accounts_outlined),
   about('关于', Icons.info_outline_rounded),
   diagnostics('诊断', Icons.receipt_long_outlined);
@@ -62,6 +64,7 @@ enum SettingsGroup {
     storage => '下载目录、缓存和本地数据',
     backup => 'WebDAV 云同步、导出和恢复',
     proxy => '连接方式、代理地址和订阅',
+    health => '只显示红果短剧，不能换源',
     users => '本机用户、权限和登录方式',
     about => '版本信息、开源声明和链接',
     diagnostics => '播放调试日记',
@@ -144,6 +147,7 @@ class SettingsSection extends StatelessWidget {
               SettingsGroup.storage => _storage(),
               SettingsGroup.backup => _backup(),
               SettingsGroup.proxy => _proxy(context),
+              SettingsGroup.health => [HealthModeCard(store: store)],
               SettingsGroup.users => [UsersView(store: store, open: open)],
               SettingsGroup.about => _about(context),
               SettingsGroup.diagnostics => _diagnostics(),

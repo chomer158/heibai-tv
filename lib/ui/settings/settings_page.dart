@@ -86,6 +86,7 @@ const List<SettingsGroup> visibleSettingsGroups = [
   SettingsGroup.playback,
   SettingsGroup.download,
   SettingsGroup.proxy,
+  SettingsGroup.health,
   SettingsGroup.storage,
   SettingsGroup.about,
 ];
@@ -166,6 +167,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ? tr('WebDAV 已配置 · 导出与恢复备份')
             : tr('WebDAV 云同步、导出与恢复备份'),
       SettingsGroup.proxy => tr('连接方式、代理地址'),
+      SettingsGroup.health =>
+        store.healthMode ? tr('已开启 · 只显示红果短剧') : tr('只显示红果短剧，不能换源'),
       SettingsGroup.users => tr('当前：{0}', [store.profile.name]),
       SettingsGroup.about =>
         scope.version.isEmpty
