@@ -2,6 +2,7 @@ package core
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -25,18 +26,20 @@ type huangguoBrowserTransport struct {
 	base      http.RoundTripper
 	router    *proxyRouter
 	baseURL   func(string) string
+	dataDir   string
 	insecure  bool
 	record    func(diagnosticEvent)
 	mu        sync.Mutex
 	clients   map[string]browserHTTPClient
-	newClient func(string) (browserHTTPClient, error)
+	roots     map[string]*x509.CertPool
+	newClient func(string, *x509.CertPool) (browserHTTPClient, error)
 }
 
 func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader) *huangguoBrowserTransport {
 	transport := &huangguoBrowserTransport{
-		base: base, router: downloader.proxyRouter, baseURL: downloader.providerBaseURL,
+		base: base, router: downloader.proxyRouter, baseURL: downloader.providerBaseURL, dataDir: downloader.cfg.dataDir,
 		insecure: downloader.cfg.InsecureTLS, record: downloader.recordDiagnostic,
-		clients: make(map[string]browserHTTPClient),
+		clients: make(map[string]browserHTTPClient), roots: make(map[string]*x509.CertPool),
 	}
 	transport.newClient = transport.createClient
 	return transport
@@ -67,7 +70,7 @@ func (transport *huangguoBrowserTransport) source(address *url.URL) string {
 	return ""
 }
 
-func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
+func (transport *huangguoBrowserTransport) createClient(proxy string, roots *x509.CertPool) (browserHTTPClient, error) {
 	idleTimeout := 90 * time.Second
 	options := []tlsclient.HttpClientOption{
 		tlsclient.WithClientProfile(profiles.Chrome_150),
@@ -79,7 +82,7 @@ func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHT
 		tlsclient.WithCookieJar(tlsclient.NewCookieJar()),
 		tlsclient.WithTransportOptions(&tlsclient.TransportOptions{
 			IdleConnTimeout: &idleTimeout, MaxIdleConns: 8, MaxIdleConnsPerHost: 4,
-			MaxResponseHeaderBytes: 1 << 20,
+			MaxResponseHeaderBytes: 1 << 20, RootCAs: roots,
 		}),
 	}
 	if transport.insecure {
@@ -88,24 +91,28 @@ func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHT
 	return tlsclient.NewHttpClient(tlsclient.NewNoopLogger(), options...)
 }
 
-func (transport *huangguoBrowserTransport) client(request *http.Request) (browserHTTPClient, error) {
+func (transport *huangguoBrowserTransport) clientKey(request *http.Request, proxyURL string) string {
+	return request.URL.Scheme + "://" + strings.ToLower(request.URL.Host) + "|" + proxyURL
+}
+
+func (transport *huangguoBrowserTransport) client(request *http.Request) (browserHTTPClient, string, error) {
 	transport.mu.Lock()
 	defer transport.mu.Unlock()
 	proxy, err := transport.router.proxy(request)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	proxyURL := ""
 	if proxy != nil {
 		proxyURL = proxy.String()
 	}
-	key := request.URL.Scheme + "://" + strings.ToLower(request.URL.Host) + "|" + proxyURL
+	key := transport.clientKey(request, proxyURL)
 	if client := transport.clients[key]; client != nil {
-		return client, nil
+		return client, proxyURL, nil
 	}
-	client, err := transport.newClient(proxyURL)
+	client, err := transport.newClient(proxyURL, transport.roots[key])
 	if err != nil {
-		return nil, err
+		return nil, proxyURL, err
 	}
 	if len(transport.clients) >= 8 {
 		for key, old := range transport.clients {
@@ -115,7 +122,7 @@ func (transport *huangguoBrowserTransport) client(request *http.Request) (browse
 		}
 	}
 	transport.clients[key] = client
-	return client, nil
+	return client, proxyURL, nil
 }
 
 func huangguoBrowserHeaders(request *http.Request) fhttp.Header {
@@ -163,14 +170,8 @@ func standardBrowserHeaders(headers fhttp.Header) http.Header {
 	return result
 }
 
-func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if !transport.matches(request) {
-		return transport.base.RoundTrip(request)
-	}
-	client, err := transport.client(request)
-	if err != nil {
-		return nil, fmt.Errorf("浏览器指纹客户端初始化失败：%w", PublicError(err))
-	}
+// send 用浏览器指纹客户端发出请求。GET/HEAD 无请求体，失败重试时可安全重发。
+func (transport *huangguoBrowserTransport) send(client browserHTTPClient, request *http.Request) (*fhttp.Response, error) {
 	upstream, err := fhttp.NewRequestWithContext(request.Context(), request.Method, request.URL.String(), request.Body)
 	if err != nil {
 		return nil, err
@@ -184,8 +185,12 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		if response != nil && response.Body != nil {
 			response.Body.Close()
 		}
-		return nil, PublicError(err)
+		return nil, err
 	}
+	return response, nil
+}
+
+func (transport *huangguoBrowserTransport) finish(response *fhttp.Response, request *http.Request) *http.Response {
 	result := &http.Response{
 		Status: response.Status, StatusCode: response.StatusCode,
 		Proto: response.Proto, ProtoMajor: response.ProtoMajor, ProtoMinor: response.ProtoMinor,
@@ -209,7 +214,63 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 			Protocol: result.Proto, CFRay: Truncate(result.Header.Get("Cf-Ray"), 128),
 			ResponseType: Truncate(result.Header.Get("Content-Type"), 128), Message: "浏览器指纹请求完成"})
 	}
-	return result, nil
+	return result
+}
+
+// retryWithRepairedRoots 在证书链不完整时，按 AIA 补齐中间证书并重建客户端重试一次。
+func (transport *huangguoBrowserTransport) retryWithRepairedRoots(request *http.Request, proxyURL string) (*http.Response, error) {
+	key := transport.clientKey(request, proxyURL)
+	transport.mu.Lock()
+	existing := transport.roots[key]
+	transport.mu.Unlock()
+	if existing != nil {
+		return nil, nil
+	}
+	roots, err := buildRepairedRoots(request.URL.Hostname(), proxyURL, transport.dataDir)
+	if err != nil || roots == nil {
+		return nil, err
+	}
+	transport.mu.Lock()
+	transport.roots[key] = roots
+	if old := transport.clients[key]; old != nil {
+		old.CloseIdleConnections()
+		delete(transport.clients, key)
+	}
+	transport.mu.Unlock()
+	client, _, err := transport.client(request)
+	if err != nil {
+		return nil, err
+	}
+	response, err := transport.send(client, request)
+	if err != nil {
+		return nil, err
+	}
+	if transport.record != nil {
+		transport.record(diagnosticEvent{Event: "network.tls_repaired", Level: "info", Source: transport.source(request.URL),
+			Host: request.URL.Hostname(), HTTPStatus: response.StatusCode, Client: huangguoBrowserProfile,
+			Message: "证书链缺失，已按 AIA 补齐后重试"})
+	}
+	return transport.finish(response, request), nil
+}
+
+func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if !transport.matches(request) {
+		return transport.base.RoundTrip(request)
+	}
+	client, proxyURL, err := transport.client(request)
+	if err != nil {
+		return nil, fmt.Errorf("浏览器指纹客户端初始化失败：%w", PublicError(err))
+	}
+	response, err := transport.send(client, request)
+	if err == nil {
+		return transport.finish(response, request), nil
+	}
+	if isCertificateError(err) {
+		if retried, retryErr := transport.retryWithRepairedRoots(request, proxyURL); retryErr == nil && retried != nil {
+			return retried, nil
+		}
+	}
+	return nil, PublicError(err)
 }
 
 func (transport *huangguoBrowserTransport) CloseIdleConnections() {

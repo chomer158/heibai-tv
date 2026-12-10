@@ -293,6 +293,7 @@ func newNativeEngine(directory, cache, downloads string) (*nativeEngine, error) 
 		engine.defaultDownloads = filepath.Clean(downloads)
 	}
 	d.loadModules()
+	go refreshTrustedCerts(directory)
 	engine.loadResourceSettings()
 	d.loadRankingCache()
 	engine.loadCatalogCache()
