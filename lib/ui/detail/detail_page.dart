@@ -451,6 +451,18 @@ class _DetailPageState extends State<DetailPage> {
     });
   }
 
+  /// 评论/分享用的昵称：本机昵称优先，其次幻想乐园账号，都没有才用「黑白观众」。
+  /// 不能发「我」——后台看到的所有人都会变成「我」。
+  String _commentName() {
+    final profileName = widget.store.profile.name.trim();
+    if (profileName.isNotEmpty) return profileName;
+    final accountName = widget.store.accountName.trim();
+    if (accountName.isNotEmpty) return accountName;
+    final email = widget.store.accountEmail.trim();
+    if (email.isNotEmpty) return email;
+    return '黑白观众';
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _details!,
@@ -635,9 +647,7 @@ class _DetailPageState extends State<DetailPage> {
               ),              SliverToBoxAdapter(
                 child: DramaSocialCard(
                   drama: details.drama,
-                  name: widget.store.profile.name.trim().isEmpty
-                      ? '我'
-                      : widget.store.profile.name.trim(),
+                  name: _commentName(),
                 ),
               ),
             if (details.episodes.isEmpty)

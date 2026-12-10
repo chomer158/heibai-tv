@@ -94,12 +94,13 @@ class DramaSocial {
   static Future<String?> post(
     String dramaId, {
     required String name,
+    required String title,
     required String text,
   }) async {
     final data = await _call(
       '/${Uri.encodeComponent(dramaId)}/comments',
       method: 'POST',
-      body: {'name': name, 'text': text},
+      body: {'name': name, 'title': title, 'text': text},
     );
     if (data == null) return '没连上服务器，过会儿再试';
     if (data['ok'] == true) return null;

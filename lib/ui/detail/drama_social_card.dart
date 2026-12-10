@@ -82,7 +82,8 @@ class _DramaSocialCardState extends State<DramaSocialCard> {
     setState(() => _sending = true);
     final error = await DramaSocial.post(
       widget.drama.id,
-      name: '我',
+      name: widget.name,
+      title: widget.drama.title,
       text: text,
     );
     if (!mounted) return;
