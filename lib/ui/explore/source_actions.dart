@@ -20,6 +20,8 @@ const _keptSourceIds = {
   'omofun',
   'wmeirida1',
   'waiwu01',
+  'w53fafcbf',
+  'wcdf50496',
 };
 
 Future<void> pickSource(BuildContext anchor, LocalStore store) async {
