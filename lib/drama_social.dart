@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 短剧点赞 / 评论区（服务端在 35.74.25.186 的 8793，公网经 f.huajijiang.app/ds 反代）。
@@ -12,6 +13,9 @@ class DramaSocial {
 
   static const String baseUrl = 'https://f.huajijiang.app/ds';
   static const String _deviceKey = 'drama_social_device';
+  // 写接口签名密钥：构建时用 --dart-define=SOCIAL_SIGN_SECRET=... 注入。
+  // 为空就不带签名头，服务端 requireSign 关着时行为不变。
+  static const String _signSecret = String.fromEnvironment('SOCIAL_SIGN_SECRET');
   static String? _cachedDevice;
 
   static Future<String> deviceId() async {
@@ -40,6 +44,14 @@ class DramaSocial {
       final request = await client.openUrl(method, Uri.parse('$baseUrl$path'));
       request.headers.set('x-device-id', device);
       request.headers.set('accept', 'application/json');
+      if (_signSecret.isNotEmpty) {
+        final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+        final signature = Hmac(sha256, utf8.encode(_signSecret))
+            .convert(utf8.encode('$method\n$path\n$stamp\n$device'))
+            .toString();
+        request.headers.set('x-sign-ts', stamp);
+        request.headers.set('x-sign', signature);
+      }
       if (body != null) {
         request.headers.contentType = ContentType.json;
         request.add(utf8.encode(jsonEncode(body)));
