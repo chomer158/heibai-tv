@@ -1,6 +1,8 @@
 package core
 
 import (
+	"bytes"
+	"compress/zlib"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -125,5 +127,35 @@ func TestNewerModuleVersion(t *testing.T) {
 		if got := newerModuleVersion(item.candidate, item.current); got != item.newer {
 			t.Errorf("newerModuleVersion(%q, %q) = %v", item.candidate, item.current, got)
 		}
+	}
+}
+
+func TestReadBundledEntryCompressed(t *testing.T) {
+	code := []byte("module.exports = { hello: 'world' };")
+	var buffer bytes.Buffer
+	writer := zlib.NewWriter(&buffer)
+	if _, err := writer.Write(code); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	previous := bundledModules
+	bundledModules = fstest.MapFS{
+		"jsexample/" + moduleManifest: {Data: []byte(`{"id":"jsexample","name":"x","runtime":"js","api":1,"adult":false}`)},
+		"jsexample/" + bundledEntryCompressed: {Data: buffer.Bytes()},
+	}
+	t.Cleanup(func() { bundledModules = previous })
+
+	modules, failures := readBundledModules()
+	if len(failures) != 0 {
+		t.Fatalf("compressed bundled module failed: %v", failures)
+	}
+	module, ok := modules["jsexample"]
+	if !ok {
+		t.Fatal("compressed bundled module missing")
+	}
+	if string(module.code) != string(code) {
+		t.Fatalf("decompressed code = %q", module.code)
 	}
 }
