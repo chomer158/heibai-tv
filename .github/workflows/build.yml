@@ -74,6 +74,7 @@ jobs:
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
@@ -86,7 +87,7 @@ jobs:
             exit 1
           fi
           tag="app-v${version%%+*}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || gh release view "$tag" >/dev/null 2>&1; then
+          if [ "$DRY_RUN" != "true" ] && (git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || gh release view "$tag" >/dev/null 2>&1); then
             echo "版本 $version（$tag）已发布过，请先提升 pubspec.yaml 的 version。" >&2
             exit 1
           fi
