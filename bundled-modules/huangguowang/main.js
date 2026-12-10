@@ -1,5 +1,7 @@
-// 黄果短剧榜（xjtu.tegwqhtf.cc）：国内直连就能播的黄果系镜像，走它自己的 JSON 接口
-const siteBaseUrl = "https://xjtu.tegwqhtf.cc";
+// 黄果短剧（huangguotop.com）：国内直连就能播的黄果系镜像，走它自己的 JSON 接口。
+// 2026-12-10：原主域名 xjtu.tegwqhtf.cc 在部分网络解析失败/被污染，
+// 主域名改为一直可用的 huangguotop.com，老域名只当备用。
+const siteBaseUrl = "https://huangguotop.com";
 const fallbackBaseUrl = "https://huangguotop.com";
 const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 const channel = "黄果短剧";
