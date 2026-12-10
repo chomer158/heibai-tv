@@ -1,9 +1,12 @@
 package core
 
 import (
+	"bytes"
+	"compress/zlib"
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -15,6 +18,11 @@ import (
 )
 
 const bundledRemovedFile = ".bundled-removed.json"
+
+// bundledEntryCompressed 是发布包里内置模块入口的压缩文件名。构建脚本把
+// main.js 压缩成 main.js.z 再嵌入，避免模块源码明文躺在 libduanju_core.so
+// 里被 strings 直接抄走；开发构建仍读明文 main.js。
+const bundledEntryCompressed = "main.js.z"
 
 //go:embed all:bundled
 var embeddedModules embed.FS
@@ -50,7 +58,7 @@ func readBundledModules() (map[string]bundledModule, []error) {
 			failures = append(failures, err)
 			continue
 		}
-		code, err := fs.ReadFile(bundledModules, path.Join(id, moduleEntry))
+		code, err := readBundledEntry(path.Join(id, moduleEntry), path.Join(id, bundledEntryCompressed))
 		if err != nil {
 			failures = append(failures, err)
 			continue
@@ -63,6 +71,20 @@ func readBundledModules() (map[string]bundledModule, []error) {
 		modules[id] = bundledModule{manifest: manifest, raw: raw, code: code}
 	}
 	return modules, failures
+}
+
+// readBundledEntry 优先读压缩后的模块入口，没有就回退明文，兼容开发构建与旧包。
+func readBundledEntry(plainPath, compressedPath string) ([]byte, error) {
+	compressed, err := fs.ReadFile(bundledModules, compressedPath)
+	if err != nil {
+		return fs.ReadFile(bundledModules, plainPath)
+	}
+	reader, err := zlib.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
 }
 
 func isBundledModule(id string) bool {

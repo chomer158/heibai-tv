@@ -7,6 +7,9 @@ from pathlib import Path
 
 from app_build import app, prepare_bundled_modules
 
+# Go 原生层混淆器版本。garble v0.18 要求 Go 1.27，项目用的是 1.26.x，固定 v0.17.0。
+GARBLE_VERSION = 'v0.17.0'
+
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--platform', choices=['android', 'windows', 'darwin', 'linux'], required=True)
@@ -30,14 +33,42 @@ toolchain_root = subprocess.check_output([go, 'env', 'GOROOT'], cwd=root / 'nati
     env=bootstrap_env, text=True).strip()
 go = str(Path(toolchain_root) / 'bin' / ('go.exe' if platform.system() == 'Windows' else 'go'))
 
+
+def resolve_garble(go_binary):
+    """返回 garble 可执行文件；GARBLE=0 关闭，GARBLE=1 时没装就装到 build/garble-bin。"""
+    mode = (os.environ.get('GARBLE', '') or '').strip().lower()
+    if mode in ('0', 'false', 'off', 'no', 'none'):
+        return None
+    existing = shutil.which('garble')
+    if existing:
+        return existing
+    if mode not in ('1', 'true', 'yes', 'on', 'force'):
+        return None
+    bin_directory = root / 'build' / 'garble-bin'
+    bin_directory.mkdir(parents=True, exist_ok=True)
+    install_env = environment.copy()
+    install_env['GOBIN'] = str(bin_directory)
+    print('Installing garble ' + GARBLE_VERSION, flush=True)
+    subprocess.run([go_binary, 'install', 'mvdan.cc/garble@' + GARBLE_VERSION],
+                   cwd=root / 'native', env=install_env, check=True)
+    executable = bin_directory / ('garble.exe' if platform.system() == 'Windows' else 'garble')
+    if not executable.exists():
+        raise SystemExit('garble 安装后找不到可执行文件：' + str(executable))
+    return str(executable)
+
+
+garble = resolve_garble(go)
+
+
 def build(goos, architecture, compiler, output, extra=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     build_env = environment.copy()
     build_env.update(GOOS=goos, GOARCH=architecture, CC=str(compiler))
     if extra:
         build_env.update(extra)
-    print('Building ' + str(output.relative_to(root)), flush=True)
-    subprocess.run([go, 'build', '-trimpath', '-buildmode=c-shared',
+    builder = [garble] if garble else [go]
+    print('Building ' + str(output.relative_to(root)) + (' (garble)' if garble else ''), flush=True)
+    subprocess.run([*builder, 'build', '-trimpath', '-buildmode=c-shared',
                     *app.go_arguments, '-o', str(output), './bridge'],
                    cwd=root / 'native', env=build_env, check=True)
 
@@ -94,7 +125,8 @@ else:
         print('Building ' + str(library.relative_to(root)), flush=True)
         build_env = environment | {'GOOS': 'darwin', 'GOARCH': architecture, 'CC': str(compiler),
                                    'CGO_CFLAGS': '-target ' + triple, 'CGO_LDFLAGS': '-target ' + triple}
-        subprocess.run([go, 'build', '-trimpath', '-buildmode=c-archive',
+        builder = [garble] if garble else [go]
+        subprocess.run([*builder, 'build', '-trimpath', '-buildmode=c-archive',
                         *app.go_arguments, '-o', str(library), './bridge'],
                        cwd=root / 'native', env=build_env, check=True)
         slices.append(str(library))

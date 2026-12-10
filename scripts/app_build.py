@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,10 @@ class AppBuild:
 app = AppBuild()
 
 
+def _compress_bundled_modules():
+    return os.environ.get('BUNDLE_COMPRESS', '').strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
 def prepare_bundled_modules(extra=()):
     BUNDLED_DIRECTORY.mkdir(parents=True, exist_ok=True)
     for child in BUNDLED_DIRECTORY.iterdir():
@@ -97,4 +102,8 @@ def prepare_bundled_modules(extra=()):
         target.mkdir()
         for name in MODULE_FILES:
             shutil.copy2(source / name, target / name)
+        if _compress_bundled_modules():
+            entry = target / 'main.js'
+            entry.write_bytes(zlib.compress(entry.read_bytes(), 9))
+            entry.rename(target / 'main.js.z')
         print(f'内置模块：{manifest["id"]} {manifest.get("version", "")}', flush=True)

@@ -138,8 +138,16 @@ jobs:
           fi
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Install garble
+        run: |
+          set -euo pipefail
+          go install mvdan.cc/garble@v0.17.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          "$(go env GOPATH)/bin/garble" version
       - run: python scripts/build_android.py
         env:
+          GARBLE: '1'
+          BUNDLE_COMPRESS: '1'
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
@@ -181,6 +189,43 @@ jobs:
               exit 1
             fi
           done
+      - name: 校验原生层混淆与证书注入
+        shell: bash
+        env:
+          CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          expected=$(printf '%s' "$CERT_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')
+          failed=0
+          for apk in dist/android/*.apk; do
+            echo "== $(basename "$apk")"
+            work="$RUNNER_TEMP/so-$(basename "$apk" .apk)"
+            rm -rf "$work"
+            mkdir -p "$work"
+            unzip -q -o "$apk" 'lib/*/libduanju_core.so' -d "$work" || true
+            found=0
+            while IFS= read -r so; do
+              found=1
+              echo "-- ${so#"$work"/}"
+              if grep -q -a -E 'duanjuapp/native/core[.]' "$so"; then
+                echo "✗ 仍残留 duanjuapp/native/core 包路径符号，混淆没生效" >&2
+                failed=1
+              else
+                echo "✓ 包路径符号已清"
+              fi
+              if [ -n "$expected" ] && ! grep -q -a -F -- "$expected" "$so"; then
+                echo "✗ 没找到签名证书指纹，-X 注入可能被 garble 丢弃" >&2
+                failed=1
+              else
+                echo "✓ 签名证书注入仍在"
+              fi
+            done < <(find "$work" -name libduanju_core.so -type f)
+            if [ "$found" -eq 0 ]; then
+              echo "✗ APK 里没有 libduanju_core.so" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         with:
           name: android
