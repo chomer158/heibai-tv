@@ -3,7 +3,9 @@ package core
 import (
 	"bytes"
 	"compress/zlib"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -67,6 +69,13 @@ func readBundledModules() (map[string]bundledModule, []error) {
 		if err := json.Unmarshal(raw, &manifest); err != nil || manifest.ID != id || !moduleIDPattern.MatchString(id) {
 			failures = append(failures, errors.New("内置模块 "+id+" 的清单无效"))
 			continue
+		}
+		if manifest.SHA256 != "" {
+			sum := sha256.Sum256(code)
+			if !strings.EqualFold(hex.EncodeToString(sum[:]), manifest.SHA256) {
+				failures = append(failures, errors.New("内置模块 "+id+" 内容校验失败"))
+				continue
+			}
 		}
 		modules[id] = bundledModule{manifest: manifest, raw: raw, code: code}
 	}

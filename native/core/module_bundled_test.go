@@ -130,7 +130,19 @@ func TestNewerModuleVersion(t *testing.T) {
 	}
 }
 
-func TestReadBundledEntryCompressed(t *testing.T) {
+func TestBundledModuleChecksumMismatch(t *testing.T) {
+	previous := bundledModules
+	bundledModules = fstest.MapFS{
+		"jsexample/" + moduleManifest:         {Data: []byte(`{"id":"jsexample","name":"x","runtime":"js","api":1,"adult":false,"sha256":"deadbeef"}`)},
+		"jsexample/" + bundledEntryCompressed: {Data: []byte("tampered code")},
+	}
+	t.Cleanup(func() { bundledModules = previous })
+
+	_, failures := readBundledModules()
+	if len(failures) == 0 {
+		t.Fatal("checksum mismatch was accepted")
+	}
+}
 	code := []byte("module.exports = { hello: 'world' };")
 	var buffer bytes.Buffer
 	writer := zlib.NewWriter(&buffer)

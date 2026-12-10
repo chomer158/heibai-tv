@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -104,6 +105,11 @@ def prepare_bundled_modules(extra=()):
             shutil.copy2(source / name, target / name)
         if _compress_bundled_modules():
             entry = target / 'main.js'
-            entry.write_bytes(zlib.compress(entry.read_bytes(), 9))
+            code = entry.read_bytes()
+            manifest_file = target / 'manifest.json'
+            data = json.loads(manifest_file.read_text(encoding='utf-8'))
+            data['sha256'] = hashlib.sha256(code).hexdigest()
+            manifest_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            entry.write_bytes(zlib.compress(code, 9))
             entry.rename(target / 'main.js.z')
         print(f'内置模块：{manifest["id"]} {manifest.get("version", "")}', flush=True)

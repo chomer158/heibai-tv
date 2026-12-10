@@ -61,6 +61,8 @@ type ModuleManifest struct {
 	Capabilities      []string `json:"capabilities"`
 	Adult             *bool    `json:"adult"`
 	AllowEmptyCatalog bool     `json:"allowEmptyCatalog"`
+	// SHA256 是内置模块 main.js 的内容哈希，构建脚本写入，运行时解压后校验。
+	SHA256 string `json:"sha256"`
 
 	Group              string   `json:"group"`
 	GroupName          string   `json:"groupName"`
