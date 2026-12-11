@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_language.dart';
 import '../../drama_social.dart';
@@ -72,19 +73,31 @@ class _FeedbackPageState extends State<FeedbackPage> {
 
   Future<void> _pickImage() async {
     if (_uploading) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = file.bytes;
-    if (bytes == null || bytes.isEmpty) return;
+    PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+      );
+    } on PlatformException catch (error) {
+      _toast(error.message ?? tr('打不开文件选择器'));
+      return;
+    }
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return;
     if (bytes.length > 3 * 1024 * 1024) {
       _toast(tr('图片不能超过 3MB'));
       return;
     }
-    final ext = (file.extension ?? 'jpg').toLowerCase();
+    final lower = file.name.toLowerCase();
+    final ext = lower.endsWith('.png')
+        ? 'png'
+        : lower.endsWith('.gif')
+        ? 'gif'
+        : lower.endsWith('.webp')
+        ? 'webp'
+        : 'jpg';
     setState(() => _uploading = true);
     final upload = await DramaSocial.feedbackUploadImage(bytes, ext);
     if (!mounted) return;
