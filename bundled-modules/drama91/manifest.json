@@ -1,0 +1,18 @@
+{
+  "id": "drama91",
+  "name": "91短剧",
+  "version": "1.0.0",
+  "description": "AI短剧 · 漫剧 · 真人剧 · 成人视频",
+  "runtime": "js",
+  "api": 1,
+  "adult": true,
+  "hosts": [
+    "91crdjai.com",
+    "www.91crdjai.com",
+    "*.hfdqcn.cn",
+    "*.tjyyjk.cn"
+  ],
+  "capabilities": ["search"],
+  "aliases": ["91crdjai.com", "91duanju"],
+  "baseUrl": "https://91crdjai.com"
+}
