@@ -1,14 +1,22 @@
 {
   "id": "huangguobang",
   "name": "黄果短剧",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "AI 短剧 · AI 漫剧（黄果短剧榜接口）",
   "runtime": "js",
   "api": 1,
   "adult": true,
-  "hosts": ["huangguotop.com", "f.huajijiang.app"],
-  "capabilities": ["search"],
-  "aliases": ["huangguotop.com", "黄果短剧榜"],
+  "hosts": [
+    "huangguotop.com",
+    "f.huajijiang.app"
+  ],
+  "capabilities": [
+    "search"
+  ],
+  "aliases": [
+    "huangguotop.com",
+    "黄果短剧榜"
+  ],
   "baseUrl": "https://huangguotop.com",
   "allowEmptyCatalog": true,
   "noHostRotation": true

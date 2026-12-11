@@ -180,8 +180,15 @@ module.exports = {
     const referer = siteBaseUrl + "/video/" + dramaId + "/" + number + "/";
     const json = postJson("/api/videos/" + dramaId + "/episodes/" + number + "/playback", referer);
     const streams = (json.data && json.data.streams) || {};
-    const url = String(streams.main || streams.hevc || "");
-    if (!/^https?:\/\//i.test(url)) throw new Error("黄果短剧没拿到播放地址");
-    return host.prepareWebMedia({ url: url.replace(/\\\//g, "/"), referer }, channel);
+    const clean = (value) => String(value || "").replace(/\\\//g, "/");
+    const main = clean(streams.main);
+    const hevc = clean(streams.hevc);
+    const mainOk = /^https?:\/\//i.test(main);
+    const hevcOk = /^https?:\/\//i.test(hevc) && hevc !== main;
+    if (!mainOk && !hevcOk) throw new Error("黄果短剧没拿到播放地址");
+    const primary = mainOk ? main : hevc;
+    // HEVC 那条留着当备用流：卡的时候在画质里切过去。
+    const variants = mainOk && hevcOk ? [{ url: hevc, quality: 720, referer }] : [];
+    return host.prepareWebMedia({ url: primary, quality: 1080, variants, referer }, channel);
   },
 };
