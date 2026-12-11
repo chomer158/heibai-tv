@@ -31,6 +31,52 @@ import 'player_video.dart';
 import 'swipe_controls.dart';
 import 'web_player_page.dart';
 
+const _sharedAgeHookJs = r'''
+(function(){
+  if (window.__ageHooked) return;
+  window.__ageHooked = true;
+  function report(u){
+    try {
+      if (!u || typeof u !== 'string') return;
+      if (u.indexOf('.m3u8') < 0) return;
+      if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
+    } catch(e) {}
+  }
+  try {
+    var of = window.fetch;
+    if (of) window.fetch = function(input, init){
+      try { report(typeof input === 'string' ? input : (input && input.url)); } catch(e) {}
+      return of.apply(this, arguments);
+    };
+  } catch(e) {}
+  try {
+    var xo = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function(m, u){
+      try { report(u); } catch(e) {}
+      return xo.apply(this, arguments);
+    };
+  } catch(e) {}
+  try {
+    var d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    if (d && d.set) {
+      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+        configurable: true,
+        get: d.get,
+        set: function(v){ try { report(String(v)); } catch(e) {} return d.set.call(this, v); }
+      });
+    }
+  } catch(e) {}
+  try {
+    var LS = window.Hls;
+    if (LS && LS.prototype && LS.prototype.loadSource) {
+      var ol = LS.prototype.loadSource;
+      LS.prototype.loadSource = function(u){ try { report(String(u)); } catch(e) {} return ol.apply(this, arguments); };
+    }
+  } catch(e) {}
+})();
+''';
+
+
 String formatClock(Duration value) {
   final seconds = value.inSeconds;
   String two(int number) => number.toString().padLeft(2, '0');
@@ -107,6 +153,10 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _seekValue = null;
   }
 
+  void _injectAgeHookAuto(WebViewController c) {
+    c.runJavaScript(_sharedAgeHookJs).catchError((_) => '');
+  }
+
   Completer<String?>? _autoWebDone;
   OverlayEntry? _autoWebEntry;
   WebViewController? _autoWebCtl;
@@ -144,8 +194,8 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: guardNavigation,
-          onPageStarted: (_) => _injectAgeHook(ctl),
-          onPageFinished: (_) => _injectAgeHook(ctl),
+          onPageStarted: (_) => _injectAgeHookAuto(ctl),
+          onPageFinished: (_) => _injectAgeHookAuto(ctl),
         ),
       )
       ..loadRequest(Uri.parse(url));
@@ -174,7 +224,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         t.cancel();
         return;
       }
-      _injectAgeHook(ctl);
+      _injectAgeHookAuto(ctl);
     });
     Future<void>.delayed(const Duration(seconds: 25), () {
       if (!done.isCompleted) done.complete(null);
@@ -1549,7 +1599,8 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
         'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
     var hit = false;
     Timer? timer;
-    final controller = WebViewController()
+    late final WebViewController controller;
+    controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(
