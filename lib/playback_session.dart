@@ -76,6 +76,8 @@ String _diagnosticPlaybackTarget(String? address) {
   return 'remote';
 }
 
+bool _isAgeSource(String source) => source == 'agedm' || source == 'agedm2';
+
 class PlaybackSession extends ChangeNotifier {
   PlaybackSession({
     required this.repository,
@@ -1208,6 +1210,7 @@ class PlaybackSession extends ChangeNotifier {
     _seekWatchdog?.cancel();
     danmaku.setPlan(null);
     _acceptErrors = false;
+    _webTried = recovery != null;
     _pendingError = false;
     _errorTimer?.cancel();
     _health.reset();
@@ -1348,6 +1351,33 @@ class PlaybackSession extends ChangeNotifier {
               },
             );
             return;
+          }
+          if (_current(ticket) &&
+              !_webTried &&
+              _webResolver != null &&
+              _isAgeSource(detail.drama.source)) {
+            _webTried = true;
+            _loading = true;
+            _loadingMessage = tr('姝ｅ湪浠庣綉椤甸噷鍙栨挱鏀惧湴鍧€');
+            _notify();
+            String? resolved;
+            try {
+              resolved = await _webResolver!(this);
+            } catch (_) {
+              resolved = null;
+            }
+            if (resolved != null && resolved.isNotEmpty && _current(ticket)) {
+              DiaryService.add('[Play] 缃戦〉鍙栧埌鍦板潃锛岀敤瀹冩挱');
+              _webUrl = resolved;
+              unawaited(
+                play(index, position: position, playWhenReady: playWhenReady),
+              );
+              return;
+            }
+            if (_current(ticket)) {
+              _loading = false;
+              _notify();
+            }
           }
           if (_current(ticket)) {
             DiaryService.add('[Play] 无法播放：${_diagnostic(error)}');
@@ -1757,6 +1787,13 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   String? _webUrl;
+  Future<String?> Function(PlaybackSession session)? _webResolver;
+  bool _webTried = false;
+
+  /// 注册「自动从网页取地址」的回调；外层播放页把隐藏的 WebView 接进来。
+  void setWebResolver(Future<String?> Function(PlaybackSession session)? fn) {
+    _webResolver = fn;
+  }
 
   /// 用网页里抓到的地址播这一集（AGE 的加密只能在它的播放页里解）。
   Future<void> playFromWeb(String url) {

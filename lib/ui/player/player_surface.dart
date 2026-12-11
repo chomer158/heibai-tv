@@ -107,9 +107,91 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _seekValue = null;
   }
 
+  Completer<String?>? _autoWebDone;
+  OverlayEntry? _autoWebEntry;
+  WebViewController? _autoWebCtl;
+
+  /// 播放失败时自动开一个看不见的网页，让 AGE 自己的播放页把地址解出来。
+  Future<String?> _resolveFromWeb(PlaybackSession session) {
+    if (_autoWebCtl != null || !mounted) return Future<String?>.value(null);
+    final done = Completer<String?>();
+    _autoWebDone = done;
+    final drama = session.detail.drama;
+    final episodes = session.lineEpisodes;
+    if (episodes.isEmpty) {
+      done.complete(null);
+      return done.future;
+    }
+    final index = session.index.clamp(0, episodes.length - 1).toInt();
+    final url =
+        'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
+    late final WebViewController ctl;
+    ctl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.transparent)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
+      ..addJavaScriptChannel(
+        'AgeMedia',
+        onMessageReceived: (msg) {
+          final u = msg.message.trim();
+          if (u.isEmpty) return;
+          if (!done.isCompleted) done.complete(u);
+        },
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: guardNavigation,
+          onPageStarted: (_) => _injectAgeHook(ctl),
+          onPageFinished: (_) => _injectAgeHook(ctl),
+        ),
+      )
+      ..loadRequest(Uri.parse(url));
+    _autoWebCtl = ctl;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final entry = OverlayEntry(
+      builder: (_) => Positioned(
+        left: 0,
+        top: 0,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: .01,
+            child: SizedBox(
+              width: 3,
+              height: 3,
+              child: WebViewWidget(controller: ctl),
+            ),
+          ),
+        ),
+      ),
+    );
+    _autoWebEntry = entry;
+    overlay.insert(entry);
+    final loop = Timer.periodic(const Duration(milliseconds: 700), (t) {
+      if (done.isCompleted) {
+        t.cancel();
+        return;
+      }
+      _injectAgeHook(ctl);
+    });
+    Future<void>.delayed(const Duration(seconds: 25), () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    return done.future.whenComplete(() {
+      loop.cancel();
+      _autoWebEntry?.remove();
+      _autoWebEntry = null;
+      _autoWebCtl = null;
+      _autoWebDone = null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _session.setWebResolver(_resolveFromWeb);
     _session.addListener(_bind);
     _bind();
   }
@@ -151,6 +233,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   @override
   void dispose() {
     _danmakuInput.dispose();
+    _session.setWebResolver(null);
+    _autoWebEntry?.remove();
+    _autoWebEntry = null;
     _session.removeListener(_bind);
     _hideTimer?.cancel();
     _pointerTimer?.cancel();
@@ -1654,14 +1739,10 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                             .toInt();
                         final url =
                             'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
-                        if (Platform.isAndroid || Platform.isIOS) {
-                          _openAgeInlineHook();
-                        } else {
-                          await launchUrl(
-                            Uri.parse(url),
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
+                        await launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        );
                       },
                       child: Text(
                         Platform.isAndroid || Platform.isIOS
