@@ -310,6 +310,17 @@ func moduleError(ctx context.Context, err error) error {
 			if login := thrown.Get("loginRequired"); login != nil && login.ToBoolean() {
 				return SourceLoginError(message.String())
 			}
+			// 模块可以用 code 声明失败类型，App 据此给不同引导（去登录 / 去验证 / 换一集 / 检查网络）。
+			if code := thrown.Get("code"); code != nil && !goja.IsUndefined(code) {
+				switch code.String() {
+				case "verify_required", "source_verify":
+					return SourceVerifyError(message.String())
+				case "not_found", "source_notfound":
+					return SourceNotFoundError(message.String())
+				case "network", "source_network":
+					return SourceNetworkError(message.String())
+				}
+			}
 			return errors.New(message.String())
 		}
 	}

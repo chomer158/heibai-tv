@@ -22,7 +22,7 @@ const List<String> sourceCategoryOrder = ['短剧', '动漫', '影视', '其他'
 
 /// 吃瓜类站源：首页和发现页用「一条一条往下」的列表排版。
 /// 后台把分类标成「吃瓜」的源自动算进来；每日大赛后台分类是「其他」，单独兜底。
-const Set<String> _feedSourceIds = {'wmeirida1', 'wc547a8e9'};
+const Set<String> _feedSourceIds = {'wmeirida1'};
 
 bool isFeedSource(String? id) {
   if (id == null || id.isEmpty) return false;

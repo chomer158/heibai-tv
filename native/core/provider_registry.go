@@ -44,11 +44,36 @@ type Provider interface {
 
 var ErrSourceLogin = errors.New("站源需要登录")
 
+// 站源失败按「用户下一步能做什么」分档；模块抛错时用 code 声明，框架原样透传给 App。
+var (
+	ErrSourceVerify   = errors.New("站源需要验证")
+	ErrSourceNotFound = errors.New("站源内容不存在")
+	ErrSourceNetwork  = errors.New("站源网络故障")
+)
+
 type SourceLoginError string
 
 func (err SourceLoginError) Error() string { return string(err) }
 
 func (err SourceLoginError) Is(target error) bool { return target == ErrSourceLogin }
+
+type SourceVerifyError string
+
+func (err SourceVerifyError) Error() string { return string(err) }
+
+func (err SourceVerifyError) Is(target error) bool { return target == ErrSourceVerify }
+
+type SourceNotFoundError string
+
+func (err SourceNotFoundError) Error() string { return string(err) }
+
+func (err SourceNotFoundError) Is(target error) bool { return target == ErrSourceNotFound }
+
+type SourceNetworkError string
+
+func (err SourceNetworkError) Error() string { return string(err) }
+
+func (err SourceNetworkError) Is(target error) bool { return target == ErrSourceNetwork }
 
 type Sited interface {
 	BaseURL() string

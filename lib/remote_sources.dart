@@ -18,6 +18,7 @@ class RemoteSourceEntry {
     required this.enabled,
     this.adult = false,
     this.category = '',
+    this.listed = true,
   });
 
   factory RemoteSourceEntry.fromJson(Map<String, dynamic> json) =>
@@ -29,6 +30,7 @@ class RemoteSourceEntry {
         enabled: json['enabled'] != false,
         adult: json['adult'] == true,
         category: json['category'] as String? ?? '',
+        listed: json['listed'] != false,
       );
 
   final String id;
@@ -38,6 +40,10 @@ class RemoteSourceEntry {
   final bool enabled;
   final bool adult;
   final String category;
+
+  /// 是否出现在站源切换面板里。后台没写就默认出现；
+  /// 标 false 的源仍可被选源外的地方使用（例如回退），只是不在面板列出。
+  final bool listed;
 }
 
 class RemoteSources {

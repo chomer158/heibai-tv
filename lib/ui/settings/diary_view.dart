@@ -61,6 +61,15 @@ class _DiaryViewState extends State<DiaryView> {
     }
   }
 
+  Future<void> _copyRedacted() async {
+    await Clipboard.setData(ClipboardData(text: DiaryService.redactedText));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('脱敏日记已复制，可以直接发给站长'))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -78,6 +87,14 @@ class _DiaryViewState extends State<DiaryView> {
                   onPressed: _copy,
                   icon: const Icon(Icons.copy_rounded),
                   label: Text(tr('复制全部')),
+                ),
+              ),
+              FocusRing(
+                radius: 999,
+                child: TextButton.icon(
+                  onPressed: _copyRedacted,
+                  icon: const Icon(Icons.shield_outlined),
+                  label: Text(tr('复制脱敏版')),
                 ),
               ),
               FocusRing(

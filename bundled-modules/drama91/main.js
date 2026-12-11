@@ -121,10 +121,14 @@ function apiReply(text) {
   if (reply === null || typeof reply !== "object" || Array.isArray(reply)) {
     throw new Error("91短剧接口返回格式无效");
   }
-  if (reply.status !== 1) {
-    throw new Error("91短剧接口返回失败：" + firstNonEmpty(reply.msg, "未知错误"));
+  if (reply.status === 1) {
+    return reply.data === undefined ? null : reply.data;
   }
-  return reply.data === undefined ? null : reply.data;
+  // 新版播放接口直接回 {data:{...}}，不再带 status 字段。
+  if (reply.status === undefined && reply.data !== undefined) {
+    return reply.data;
+  }
+  throw new Error("91短剧接口返回失败：" + firstNonEmpty(reply.msg, "未知错误"));
 }
 
 function publicCall(method, path, body) {
@@ -331,9 +335,11 @@ module.exports = {
       throw new Error("91短剧页码无效");
     }
     const entry = findCategory(category);
-    const address = siteBaseUrl + "/api/list/fragment?scope=category&key=" + encodeURIComponent(entry.route) + "&sort=hot&page=" + page;
-    const fetched = fetchPage(address);
-    const grid = htmlFirstClass(fetched.document, "grid");
+    // 2026-12 改版后 /api/list/fragment 只回广告 HTML；列表改从服务端渲染的分类页解析。
+    const path = "/" + entry.route + "/" + (page > 1 ? "page/" + page + "/" : "");
+    const fetched = fetchPage(siteBaseUrl + path);
+    const main = htmlNodes(fetched.document, tagged("main"))[0] || fetched.document;
+    const grid = htmlNodes(main, (node) => node.tag === "div" && htmlClass(node, "grid"))[0] || htmlFirstClass(main, "grid");
     if (!grid) {
       throw new Error("91短剧列表解析失败");
     }

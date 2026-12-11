@@ -44,6 +44,23 @@ class DiaryService {
 
   static String get fullText => [_entries.join('\n'), _nativeText].join('\n');
 
+  /// 脱敏后的全文：URL 只留协议、主机和路径，去掉查询串/片段与长 token。
+  /// 保留主机名是为了排障时还能看出是哪个站；账号、签名、Cookie 不会跟着出去。
+  static String get redactedText {
+    final url = RegExp(r'https?://[^\s，。；）)】]+');
+    return fullText
+        .replaceAllMapped(url, (match) {
+          final uri = Uri.tryParse(match.group(0)!);
+          if (uri == null) return '<url>';
+          final path = uri.path.isEmpty ? '' : uri.path;
+          return '${uri.scheme}://${uri.host}$path';
+        })
+        .replaceAll(
+          RegExp(r'[a-f0-9]{24,}', caseSensitive: false),
+          '<token>',
+        );
+  }
+
   static Future<void> refreshNativeLogs() async {
     final path = nativeLogPath;
     if (path == null) return;

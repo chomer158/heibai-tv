@@ -354,6 +354,9 @@ class PlaybackSession extends ChangeNotifier {
   bool _online = false;
   bool _localFailure = false;
   bool _loginRequired = false;
+  bool _verifyRequired = false;
+  bool _notFound = false;
+  bool _networkFailure = false;
   bool _closed = false;
   bool _acceptErrors = false;
   bool _foreground = true;
@@ -416,6 +419,9 @@ class PlaybackSession extends ChangeNotifier {
   String? get error => _error;
   bool get localFailure => _localFailure;
   bool get loginRequired => _loginRequired;
+  bool get verifyRequired => _verifyRequired;
+  bool get notFound => _notFound;
+  bool get networkFailure => _networkFailure;
   String? get saveWarning => _saveWarning;
   bool get ready => !_loading && _error == null;
   int get videoGeneration => _generation;
@@ -960,6 +966,9 @@ class PlaybackSession extends ChangeNotifier {
     _loading = false;
     _localFailure = current.local;
     _loginRequired = false;
+    _verifyRequired = false;
+    _notFound = false;
+    _networkFailure = false;
     final symptom = switch (reason) {
       'position_stalled_20s' => tr('画面长时间没有进度'),
       'early_completion' => tr('视频提前结束'),
@@ -1173,6 +1182,9 @@ class PlaybackSession extends ChangeNotifier {
     _error = null;
     _localFailure = false;
     _loginRequired = false;
+    _verifyRequired = false;
+    _notFound = false;
+    _networkFailure = false;
     _loadingMessage = switch (recovery) {
       PlaybackRecoveryAction.alternative => tr('正在切换备用线路'),
       PlaybackRecoveryAction.refresh => tr('正在重新获取播放地址'),
@@ -1291,12 +1303,20 @@ class PlaybackSession extends ChangeNotifier {
           if (_current(ticket)) {
             DiaryService.add('[Play] 无法播放：${_diagnostic(error)}');
             _loading = false;
-            _localFailure = error is AppFailure && error.code == 'local_media';
-            _loginRequired =
-                error is AppFailure && error.code == 'source_login';
-            _error = error is AppFailure
-                ? error.message
-                : tr('无法播放这一集，请重试或换一集。');
+            final code = error is AppFailure ? error.code : '';
+            _localFailure = code == 'local_media';
+            _loginRequired = code == 'source_login';
+            _verifyRequired = code == 'source_verify';
+            _notFound = code == 'source_notfound';
+            _networkFailure = code == 'source_network';
+            _error = switch (code) {
+              'source_verify' => tr('站源要做一次验证，去登录页处理完再试。'),
+              'source_notfound' => tr('这一集在站源里没有了，换一集或换线路看看。'),
+              'source_network' => tr('连不上站源，检查网络或换个线路再试。'),
+              _ => error is AppFailure
+                  ? error.message
+                  : tr('无法播放这一集，请重试或换一集。'),
+            };
             _notify();
           }
         }
@@ -1334,6 +1354,9 @@ class PlaybackSession extends ChangeNotifier {
     _error = null;
     _localFailure = false;
     _loginRequired = false;
+    _verifyRequired = false;
+    _notFound = false;
+    _networkFailure = false;
     _loading = false;
     _standbyPlan = null;
     _standbyIndex = -1;
@@ -1495,6 +1518,9 @@ class PlaybackSession extends ChangeNotifier {
     _error = null;
     _localFailure = false;
     _loginRequired = false;
+    _verifyRequired = false;
+    _notFound = false;
+    _networkFailure = false;
     _loading = false;
     _plan = plan;
     _acceptErrors = true;

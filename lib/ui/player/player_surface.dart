@@ -1435,7 +1435,21 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
-                  if (session.loginRequired &&
+                  if (session.verifyRequired)
+                    FilledButton(
+                      focusNode: widget.retryFocus,
+                      onPressed: () async {
+                        if (await showSourceAccountLogin(
+                              context,
+                              source: session.detail.drama.source,
+                            ) !=
+                            null) {
+                          await session.retry();
+                        }
+                      },
+                      child: Text(tr('去验证')),
+                    )
+                  else if (session.loginRequired &&
                       sourceAccountAvailable(session.detail.drama.source))
                     FilledButton(
                       focusNode: widget.retryFocus,
