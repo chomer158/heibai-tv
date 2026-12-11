@@ -74,6 +74,7 @@ class PlayerSurface extends StatefulWidget {
 }
 
 class _PlayerSurfaceState extends State<PlayerSurface> {
+  final _danmakuInput = TextEditingController();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   final _links = {for (final popup in _Popup.values) popup: LayerLink()};
   Timer? _hideTimer;
@@ -149,6 +150,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
 
   @override
   void dispose() {
+    _danmakuInput.dispose();
     _session.removeListener(_bind);
     _hideTimer?.cancel();
     _pointerTimer?.cancel();
@@ -656,6 +658,53 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     );
   }
 
+  Widget _danmakuBar(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TextField(
+      controller: _danmakuInput,
+      style: const TextStyle(fontSize: 13, color: Colors.white),
+      textInputAction: TextInputAction.send,
+      onSubmitted: (value) {
+        final text = value.trim();
+        if (text.isEmpty) return;
+        _danmakuInput.clear();
+        unawaited(_sendDanmaku(text));
+      },
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: tr('说个弹幕…'),
+        hintStyle: TextStyle(
+          fontSize: 13,
+          color: Colors.white.withValues(alpha: .6),
+        ),
+        prefixIcon: Icon(
+          Icons.subtitles_rounded,
+          size: 18,
+          color: colors.primaryFixedDim,
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 34),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: .14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 8,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(17),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendDanmaku(String text) async {
+    final error = await _session.sendDanmaku(text);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? tr('弹幕发出去了'))),
+    );
+  }
+
   Widget _controls(BuildContext context) {
     final state = _session.player.state;
     final duration = state.duration;
@@ -693,6 +742,14 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               padding: const EdgeInsets.only(left: 20),
               child: PlayerLockButton(locked: false, onPressed: _lock),
             ),
+          ),
+        if (_session.danmakuSupported && !_session.audio)
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 84,
+            height: 34,
+            child: _danmakuBar(context),
           ),
         Positioned(
           left: 6,
