@@ -25,8 +25,8 @@ function apiUrl(prefix, params) {
   return root + "/api.php/provide/vod/?" + params;
 }
 
-function fetchJson(url) {
-  const body = host.fetchText({ url, referer: "", userAgent, noCache: true }).body;
+function fetchJson(url, timeoutMs) {
+  const body = host.fetchText({ url, referer: "", userAgent, noCache: true, timeoutMs: timeoutMs || 15000 }).body;
   if (!body || body.length < 2) throw new Error("短剧合集接口没有返回内容");
   const start = body.indexOf("{");
   if (start < 0) throw new Error("短剧合集接口返回的不是 JSON");
@@ -56,34 +56,44 @@ function playGroups(raw) {
 function episodeList(raw) {
   const groups = playGroups(raw);
   if (groups.length === 0) return [];
-  // 有的站第一条线路是 share 页（不是 m3u8），优先挑带 .m3u8 的那条
-  let line = groups[0];
-  for (const group of groups) {
-    if (String(group).indexOf(".m3u8") >= 0) {
-      line = group;
-      break;
+  // 多线路：按集把每一组的地址都收起来，后面的 resolveMedia 会拆成 variants（换线路）。
+  // 优先顺序与源站一致，但带 .m3u8 的组排在前面。
+  const ordered = groups.slice().sort(function (a, b) {
+    const am = String(a).indexOf(".m3u8") >= 0 ? 0 : 1;
+    const bm = String(b).indexOf(".m3u8") >= 0 ? 0 : 1;
+    return am - bm;
+  });
+  const byIndex = new Map();
+  let alt = 0;
+  for (const group of ordered) {
+    const parts = String(group).split("#");
+    let slot = 0;
+    for (const part of parts) {
+      const text = String(part).trim();
+      if (!text) continue;
+      const separator = text.indexOf("$");
+      const title = separator >= 0 ? text.slice(0, separator) : "";
+      let url = separator >= 0 ? text.slice(separator + 1).trim() : text;
+      if (/^https?:\/\/vv\.jisuzyv\.com\/play\/[A-Za-z0-9]+\/?$/i.test(url)) {
+        url = url.replace(/\/?$/, "/index.m3u8");
+      }
+      if (/^https:\/\//i.test(url) && /(ppqrrs\.com|jisuzyv\.com)/i.test(url)) {
+        url = url.replace(/^https:\/\//i, "http://");
+      }
+      if (!/^https?:\/\//i.test(url)) { slot++; continue; }
+      const key = slot;
+      const bucket = byIndex.get(key) || { title: title, urls: [] };
+      if (!bucket.title && title) bucket.title = title;
+      if (bucket.urls.indexOf(url) < 0) bucket.urls.push(url);
+      byIndex.set(key, bucket);
+      slot++;
     }
+    alt++;
   }
   const episodes = [];
-  const seen = new Set();
-  const parts = line.split("#");
-  for (let index = 0; index < parts.length; index++) {
-    const part = String(parts[index]).trim();
-    if (part === "") continue;
-    const separator = part.indexOf("$");
-    const title = separator >= 0 ? part.slice(0, separator) : "第 " + (index + 1) + " 集";
-    let url = separator >= 0 ? part.slice(separator + 1).trim() : part;
-    // 极速资源给的是 /play/<hash>，真正的播放列表要补 /index.m3u8
-    if (/^https?:\/\/vv\.jisuzyv\.com\/play\/[A-Za-z0-9]+\/?$/i.test(url)) {
-      url = url.replace(/\/?$/, "/index.m3u8");
-    }
-    // 这两个 CDN 的 https 证书链不全，播放器拉流会报 x509；它们 http 能用
-    if (/^https:\/\//i.test(url) && /(ppqrrs\.com|jisuzyv\.com)/i.test(url)) {
-      url = url.replace(/^https:\/\//i, "http://");
-    }
-    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
-    seen.add(url);
-    episodes.push({ title: truncate(title || "第 " + (index + 1) + " 集", 64), url });
+  for (const [key, bucket] of byIndex) {
+    const title = bucket.title || "第 " + (key + 1) + " 集";
+    episodes.push({ title: truncate(title, 64), url: bucket.urls.join("|") });
   }
   return episodes;
 }
@@ -136,8 +146,7 @@ function catalogPage(page, category, query, forcedPrefix) {
 
 function findRow(prefix, sourceId) {
   const json = fetchJson(apiUrl(prefix, "ac=detail&ids=" + sourceId));
-  const rows = Array.isArray(json.list) ? json.list : [];
-  for (const row of rows) {
+  const rows = Array.isArray(json.list) ? json.list : [];  for (const row of rows) {
     if (String(row.vod_id) === String(sourceId)) return row;
   }
   return rows[0] || null;
@@ -201,6 +210,31 @@ function pickFaster(current, task) {
   return best;
 }
 
+// 同一部剧在别家采集接口里的同一集，也收进来当备用线路（换线路不用换站源）
+function crossEpisodeUrls(title, index, exclude) {
+  const out = [];
+  ["w", "g", "z"].forEach(function (prefix) {
+    try {
+      const data = fetchJson(apiUrl(prefix, "ac=detail&wd=" + encodeURIComponent(title) + "&pagesize=10"), 8000);
+      const rows = Array.isArray(data.list) ? data.list : [];
+      let row = null;
+      for (const item of rows) {
+        if (String(item.vod_name || "").trim() === title) { row = item; break; }
+      }
+      if (!row) row = rows[0];
+      if (!row) return;
+      const episodes = episodeList(row.vod_play_url);
+      if (episodes.length === 0) return;
+      const episode = episodes[index] || episodes[episodes.length - 1];
+      for (const piece of String((episode && episode.url) || "").split("|")) {
+        const url = asPlaylist(piece);
+        if (url && url !== exclude && out.indexOf(url) < 0) out.push(url);
+      }
+    } catch (error) { /* 这家没有就算了 */ }
+  });
+  return out;
+}
+
 module.exports = {
   validCategory(category) {
     return category === "" || idPattern.test(category) || String(category).indexOf("q:") === 0;
@@ -251,12 +285,36 @@ module.exports = {
   },
 
   resolveMedia(task) {
-    let url = String((task.chapter && task.chapter.pageUrl) || "");
-    if (!/^https?:\/\//i.test(url)) throw new Error("短剧合集播放地址无效，请刷新详情");
-    // 备用接口给的是播放页地址，真正的播放列表在它目录下的 index.m3u8
-    if (!/\.m3u8(\?|$)/i.test(url)) {
-      url = url.replace(/\/+$/, "") + "/index.m3u8";
+    const raw = String((task.chapter && task.chapter.pageUrl) || "");
+    if (!raw) throw new Error("短剧合集播放地址无效，请刷新详情");
+    const urls = [];
+    for (const piece of raw.split("|")) {
+      let url = String(piece || "").trim();
+      if (!/^https?:\/\//i.test(url)) continue;
+      // 播放页地址补成播放列表
+      if (!/\.m3u8(\?|$)/i.test(url)) {
+        url = url.replace(/\/+$/, "") + "/index.m3u8";
+      }
+      if (urls.indexOf(url) < 0) urls.push(url);
     }
-    return host.prepareWebMedia({ url: pickFaster(url, task), referer: "" }, channel);
+    if (urls.length === 0) throw new Error("短剧合集播放地址无效，请刷新详情");
+    const primary = pickFaster(urls[0], task);
+    const first = host.prepareWebMedia({ url: primary, referer: "" }, channel);
+    const variants = [];
+    for (const url of urls) {
+      if (url !== primary && variants.length < 6) variants.push({ url: url, referer: "" });
+    }
+    const title = String((task.drama && task.drama.name) || (task.drama && task.drama.title) || "").trim();
+    if (title) {
+      const index = Math.max(0, ((task.chapter && task.chapter.index) || 1) - 1);
+      for (const url of crossEpisodeUrls(title, index, primary)) {
+        if (variants.length >= 6) break;
+        let dup = false;
+        for (const v of variants) { if (v.url === url) { dup = true; break; } }
+        if (!dup) variants.push({ url: url, referer: "" });
+      }
+    }
+    if (variants.length > 0 && first && typeof first === "object") first.variants = variants;
+    return first;
   },
 };
