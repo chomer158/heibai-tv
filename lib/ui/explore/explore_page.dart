@@ -31,6 +31,7 @@ import '../widgets/source_bar.dart';
 import '../widgets/status_view.dart';
 import 'category_page.dart';
 import 'ad_carousel.dart';
+import 'age_filter_sheet.dart';
 import 'explore_hero.dart';
 import 'home_sections.dart';
 import 'source_actions.dart';
@@ -52,6 +53,7 @@ class ExplorePageState extends State<ExplorePage> {
 
   /// 分类栏里的「年份 · 季度」入口：不是真实分类，点了先弹时间面板。
   static const _ageTimeTabId = 'agef::time';
+  static const _ageFilterTabId = 'agef::filter';
   final _refreshKey = GlobalKey<PullRefreshState>();
   final _pages = <String, _CategoryPageState>{};
   PageController? _pager;
@@ -109,6 +111,10 @@ class ExplorePageState extends State<ExplorePage> {
       unawaited(_pickAgeTime());
       return;
     }
+    if (id == _ageFilterTabId) {
+      unawaited(_pickAgeFilter());
+      return;
+    }
     if (id != _explore!.tab.id) {
       _explore!.select(id);
       return;
@@ -142,6 +148,22 @@ class ExplorePageState extends State<ExplorePage> {
     explore.applyAgeFilter(
       buildAgeFilterSlug(picked),
       ageTimeFilterLabel(picked),
+    );
+  }
+
+  /// AGE 官网那种整屏筛选：选完按 agef 地址拉那一版。
+  Future<void> _pickAgeFilter() async {
+    final explore = _explore;
+    if (explore == null) return;
+    final tabId = explore.tab.id;
+    final current = tabId.startsWith('agef:')
+        ? parseAgeFilterSlug(tabId.substring(5))
+        : const <String, String>{};
+    final picked = await showAgeFilterSheet(context, current: current);
+    if (picked == null || !mounted) return;
+    explore.applyAgeFilter(
+      buildAgeFilterSlug(picked),
+      ageFilterSummary(picked),
     );
   }
 
@@ -258,8 +280,10 @@ class ExplorePageState extends State<ExplorePage> {
                 options: [
                   for (final tab in mainTabs)
                     ChoiceOption(tab.id, _tabLabel(tab)),
-                  if (_supportsAgeTime(explore))
+                  if (_supportsAgeTime(explore)) ...[
                     ChoiceOption(_ageTimeTabId, tr('年份·季度')),
+                    ChoiceOption(_ageFilterTabId, tr('筛选')),
+                  ],
                 ],
                 selected: onGenre
                     ? (mainTabs.isEmpty ? '' : mainTabs.first.id)
