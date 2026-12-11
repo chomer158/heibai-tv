@@ -336,7 +336,8 @@ module.exports = {
     }
     const entry = findCategory(category);
     // 2026-12 改版后 /api/list/fragment 只回广告 HTML；列表改从服务端渲染的分类页解析。
-    const path = "/" + entry.route + "/" + (page > 1 ? "page/" + page + "/" : "");
+    // 分类页路径用 id（/duanju/、/manju/、/zhenrenju/、/shipin/），route 是旧接口的 key。
+    const path = "/" + entry.id + "/" + (page > 1 ? "page/" + page + "/" : "");
     const fetched = fetchPage(siteBaseUrl + path);
     const main = htmlNodes(fetched.document, tagged("main"))[0] || fetched.document;
     const grid = htmlNodes(main, (node) => node.tag === "div" && htmlClass(node, "grid"))[0] || htmlFirstClass(main, "grid");
