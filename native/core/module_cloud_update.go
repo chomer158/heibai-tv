@@ -156,7 +156,7 @@ func (engine *nativeEngine) updateBundledModules(ctx context.Context) (managedMo
 	removed := d.removedBundledModules()
 	var updated managedModuleUpdateResult
 	for id := range bundled {
-		if removed[id] {
+		if _, gone := removed[id]; gone {
 			continue
 		}
 		installed, err := readModule(filepath.Join(d.moduleRoot(), id))
@@ -216,7 +216,7 @@ func (engine *nativeEngine) updateManagedModule(
 	d := engine.downloader
 	loadedModules.Lock()
 	defer loadedModules.Unlock()
-	if d.removedBundledModules()[id] {
+	if _, gone := d.removedBundledModules()[id]; gone {
 		return "", false
 	}
 	current, err := readModule(filepath.Join(d.moduleRoot(), id))

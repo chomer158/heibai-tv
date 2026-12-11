@@ -84,7 +84,7 @@ func TestBundledModulesInstallRespectRemovalAndVersions(t *testing.T) {
 	if _, err := engine.installModule(prepared.Token); err != nil {
 		t.Fatal(err)
 	}
-	if d.removedBundledModules()["jsexample"] {
+	if _, gone := d.removedBundledModules()["jsexample"]; gone {
 		t.Fatal("reinstall did not clear the removal mark")
 	}
 
