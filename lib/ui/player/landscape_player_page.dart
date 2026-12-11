@@ -61,6 +61,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   late final _tabs = TabController(length: 2, initialIndex: 1, vsync: this);
+  final _danmakuInput = TextEditingController();
   final _selected = <int>{};
   final _links = {
     _Panel.speed: LayerLink(),
@@ -134,6 +135,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   @override
   void dispose() {
+    _danmakuInput.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _session.removeListener(_bind);
     for (final subscription in _subscriptions) {
@@ -940,7 +942,12 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 session.hasNext ? () => unawaited(session.next()) : null,
                 iconSize: 28,
               ),
-              const Spacer(),
+              if (session.danmakuSupported) ...[
+                const SizedBox(width: 12),
+                Expanded(child: _danmakuInputField(context)),
+                const SizedBox(width: 12),
+              ] else
+                const Spacer(),
               _icon(
                 Icons.playlist_play_rounded,
                 tr('选集'),
@@ -1019,6 +1026,50 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       );
     },
   );
+
+  Widget _danmakuInputField(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 34,
+      child: TextField(
+        controller: _danmakuInput,
+        style: const TextStyle(fontSize: 13, color: Colors.white),
+        textInputAction: TextInputAction.send,
+        onSubmitted: (value) {
+          final text = value.trim();
+          if (text.isEmpty) return;
+          _danmakuInput.clear();
+          unawaited(_sendDanmaku(text));
+        },
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: tr('说个弹幕…'),
+          hintStyle: TextStyle(
+            fontSize: 13,
+            color: Colors.white.withValues(alpha: .6),
+          ),
+          filled: true,
+          fillColor: Colors.white.withValues(alpha: .14),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 8,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(17),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendDanmaku(String text) async {
+    final error = await _session.sendDanmaku(text);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? tr('弹幕发出去了'))),
+    );
+  }
 
   Widget _sendDanmakuButton(BuildContext context) => _icon(
     Icons.add_comment_outlined,
