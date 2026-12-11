@@ -1,0 +1,22 @@
+{
+  "id": "jinpai",
+  "name": "金牌动漫",
+  "version": "1.0.0",
+  "description": "金牌动漫画库，只出动漫，按日番/国漫分类",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "group": "anime",
+  "groupName": "动漫",
+  "entryName": "金牌动漫",
+  "hosts": [
+    "y2s52n7.com",
+    "m.hkybqufgh.com",
+    "m.sizhengxt.com",
+    "m.9zhoukj.com",
+    "m.jiabaide.cn",
+    "www.hkybqufgh.com"
+  ],
+  "capabilities": ["search"],
+  "allowEmptyCatalog": false
+}

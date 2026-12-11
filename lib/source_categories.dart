@@ -15,6 +15,7 @@ const Map<String, String> builtinSourceCategories = {
   'agedm': '动漫',
   'agedm2': '动漫',
   'omofun': '动漫',
+  'jinpai': '动漫',
 };
 
 /// 分类的显示顺序；没归宿的排最后。
