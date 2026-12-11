@@ -10,10 +10,16 @@ import 'models.dart';
 import 'playback_preferences.dart';
 
 class DanmakuController extends ChangeNotifier {
-  DanmakuController(this.repository, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  DanmakuController(
+    this.repository, {
+    DateTime Function()? now,
+    this.community,
+  }) : _now = now ?? DateTime.now;
 
   final AppRepository repository;
+
+  /// 站源自己没有弹幕时，用社区弹幕兜底：给 start/duration，返回这一窗的弹幕。
+  final Future<DanmakuPage> Function(int startMs, int durationMs)? community;
   final DateTime Function() _now;
   final _pages = <int, DanmakuPage>{};
   final _failures = <int, DateTime>{};
@@ -42,7 +48,9 @@ class DanmakuController extends ChangeNotifier {
   double _anchorRate = 1;
   bool _anchorMoving = false;
 
-  bool get supported => _plan?.hasDanmaku ?? false;
+  bool get supported =>
+      (_plan?.hasDanmaku ?? false) ||
+      (community != null && _plan != null);
   bool get visible =>
       !_closed &&
       supported &&
@@ -260,13 +268,21 @@ class DanmakuController extends ChangeNotifier {
     _pendingStart = start;
     notifyListeners();
     try {
-      final page = await repository.danmaku(
-        plan,
-        startMs: start,
-        durationMs: duration,
-      );
+      final DanmakuPage page;
+      if (plan.hasDanmaku) {
+        page = await repository.danmaku(
+          plan,
+          startMs: start,
+          durationMs: duration,
+        );
+      } else if (community != null) {
+        page = await community!(start, duration);
+      } else {
+        throw AppFailure(tr('本集暂不支持弹幕'));
+      }
       if (_closed || ticket != _generation) return;
-      if (page.episodeId != plan.danmakuId ||
+      final expectedId = plan.hasDanmaku ? plan.danmakuId : page.episodeId;
+      if (page.episodeId != expectedId ||
           page.startMs != start ||
           page.nextMs <= start ||
           page.nextMs > duration ||

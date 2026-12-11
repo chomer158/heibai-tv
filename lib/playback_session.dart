@@ -9,8 +9,10 @@ import 'android_exo_player.dart';
 import 'app_language.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
+import 'danmaku_models.dart';
 import 'danmaku_style.dart';
 import 'diary_service.dart';
+import 'drama_social.dart';
 import 'follow_state.dart';
 import 'ios_mpv_queue_player.dart';
 import 'local_store.dart';
@@ -97,7 +99,7 @@ class PlaybackSession extends ChangeNotifier {
     unawaited(_player.setVolume(_unmutedVolume));
     _loader = PlaybackLoader(repository);
     _preloader = PlaybackPreloader(repository)..addListener(_prime);
-    danmaku = DanmakuController(repository)
+    danmaku = DanmakuController(repository, community: _communityDanmaku)
       ..setEnabled(_danmakuEnabled)
       ..setMergeWindow(preferences.danmakuMerge)
       ..setBlockedWords(preferences.danmakuWords);
@@ -569,6 +571,26 @@ class PlaybackSession extends ChangeNotifier {
         !store.allowsSource(detail.drama.source)) {
       danmaku.setPlan(null);
     }
+  }
+
+  /// 站源没有弹幕时，用社区弹幕：按 剧 id + 第几集 拉一个 30 秒窗。
+  Future<DanmakuPage> _communityDanmaku(int startMs, int durationMs) async {
+    final story = detail.drama;
+    final ep = episode;
+    final key = '${ep.number}';
+    final raw = await DramaSocial.danmakuPage(
+      dramaId: story.id,
+      episode: key,
+      startMs: startMs,
+      durationMs: durationMs,
+    );
+    if (raw == null) throw AppFailure(tr('弹幕暂不可用，可重试'));
+    return DanmakuPage.fromJson(
+      raw,
+      episodeId: key,
+      startMs: startMs,
+      durationMs: durationMs,
+    );
   }
 
   void _syncDanmakuOptions() {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app_language.dart';
 import '../../catalog_sort.dart';
 import '../../playback_preferences.dart';
+import '../../drama_social.dart';
 import '../../playback_session.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
@@ -159,6 +160,48 @@ class DanmakuSettings extends StatelessWidget {
   }
 
   @override
+  Future<void> _postDanmaku(BuildContext context) async {
+    final live = session;
+    if (live == null) return;
+    final input = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('发弹幕')),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          maxLength: 60,
+          decoration: InputDecoration(hintText: tr('说点什么…')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop<String>(),
+            child: Text(tr('取消')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(input.text.trim()),
+            child: Text(tr('发送')),
+          ),
+        ],
+      ),
+    );
+    input.dispose();
+    if (text == null || text.isEmpty) return;
+    final story = live.detail.drama;
+    final ep = live.episode;
+    final result = await DramaSocial.postDanmaku(
+      dramaId: story.id,
+      episode: '${ep.number}',
+      text: text,
+      timeMs: live.position.inMilliseconds,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(result?['ok'] == true ? tr('弹幕发出去了') : tr('没发出去，再试一次'))),
+    );
+  }
+
   Widget build(BuildContext context) {
     final preferences = _preferences;
     final colors = Theme.of(context).colorScheme;
@@ -166,6 +209,16 @@ class DanmakuSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (session != null) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.send_rounded, color: colors.primary),
+            title: Text(tr('发一条弹幕')),
+            subtitle: Text(tr('发在当前播放位置，别人看这一集也能看到')),
+            onTap: () => _postDanmaku(context),
+          ),
+          const Divider(height: 1),
+        ],
         _section(context, tr('外观')),
         _scaleTile(),
         Padding(

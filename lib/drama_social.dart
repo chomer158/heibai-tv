@@ -72,6 +72,30 @@ class DramaSocial {
 
   static Future<Map<String, dynamic>?> config() => _call('/config');
 
+  /// 社区弹幕：按 剧+集 拉一个时间窗（start ~ start+duration）。
+  static Future<Map<String, dynamic>?> danmakuPage({
+    required String dramaId,
+    required String episode,
+    required int startMs,
+    required int durationMs,
+  }) => _call(
+    '/feed/danmaku?dramaId=${Uri.encodeQueryComponent(dramaId)}'
+    '&episode=${Uri.encodeQueryComponent(episode)}'
+    '&start=$startMs&duration=$durationMs',
+  );
+
+  /// 发一条社区弹幕。
+  static Future<Map<String, dynamic>?> postDanmaku({
+    required String dramaId,
+    required String episode,
+    required String text,
+    required int timeMs,
+  }) => _call(
+    '/feed/danmaku',
+    method: 'POST',
+    body: {'dramaId': dramaId, 'episode': episode, 'text': text, 'timeMs': timeMs},
+  );
+
   static Future<({int count, bool liked})?> likeState(String dramaId) async {
     final data = await _call('/${Uri.encodeComponent(dramaId)}/like');
     if (data == null) return null;
