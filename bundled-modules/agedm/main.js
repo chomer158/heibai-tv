@@ -511,7 +511,7 @@ function goldFind(title, episodeIndex) {
   var urls = (j3.data && j3.data.list) || [];
   for (var k = 0; k < urls.length; k++) {
     var u = String((urls[k] || {}).url || "");
-    if (u.indexOf(".m3u8") >= 0) return u;
+    if (/\.m3u8?([?#]|$)/i.test(u)) return u;
   }
   return "";
 }
@@ -635,7 +635,7 @@ module.exports = {
     if (fallback) candidates.push({ url: fallback, referer: OMOFUN + "/" });
     var gold = goldFind(title, index);
     if (gold) candidates.push({ url: gold, referer: goldPickHost() + "/" });
-    if (!candidates.length) throw new Error("这部在 OmoFun、非凡都没找到能播的片源；换一部看看");
+    if (!candidates.length) throw new Error("这部在 AGE、非凡、OmoFun、金牌都没找到能播的片源；换一部看看");
     return pickFastest(candidates, title + "|" + index);
   },
 };
