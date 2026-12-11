@@ -136,4 +136,59 @@ class DramaSocial {
       },
     );
   }
+
+  /// 意见反馈：自己的对话（一台设备一条）。
+  static Future<({List<Map<String, dynamic>> items, int unread})?>
+  feedbackMine() async {
+    final data = await _call('/feedback/mine');
+    if (data == null) return null;
+    final items = data['items'];
+    return (
+      items: items is List
+          ? items
+                .whereType<Map>()
+                .map((e) => e.cast<String, dynamic>())
+                .toList(growable: false)
+          : <Map<String, dynamic>>[],
+      unread: (data['unread'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static Future<String?> feedbackSend({
+    required String text,
+    String image = '',
+  }) async {
+    final data = await _call(
+      '/feedback',
+      method: 'POST',
+      body: <String, dynamic>{
+        'text': text,
+        if (image.isNotEmpty) 'image': image,
+      },
+    );
+    if (data == null) return '没连上服务器，过会儿再试';
+    if (data['ok'] == true) return null;
+    final error = data['error'];
+    if (error is String && error.isNotEmpty) return error;
+    return '没发出去，再试一次';
+  }
+
+  static Future<({String? url, String? error})> feedbackUploadImage(
+    List<int> bytes,
+    String ext,
+  ) async {
+    final data = await _call(
+      '/feedback/image',
+      method: 'POST',
+      body: <String, dynamic>{
+        'data': 'data:image/$ext;base64,${base64Encode(bytes)}',
+      },
+    );
+    if (data == null) return (url: null, error: '没连上服务器，过会儿再试');
+    final error = data['error'];
+    if (error is String && error.isNotEmpty) return (url: null, error: error);
+    final url = data['url'];
+    if (url is String && url.isNotEmpty) return (url: url, error: null);
+    return (url: null, error: '图片没传上去，再试一次');
+  }
 }

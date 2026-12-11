@@ -27,6 +27,7 @@ import 'appearance_settings.dart';
 import 'backup_actions.dart';
 import 'boss_key_tile.dart';
 import 'diary_view.dart';
+import 'feedback_page.dart';
 import 'settings_rows.dart';
 import 'health_mode_card.dart';
 import 'player_bindings_settings.dart';
@@ -758,6 +759,12 @@ class SettingsSection extends StatelessWidget {
           SettingsTile(
             title: appName,
             value: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
+          ),
+          SettingsTile(
+            title: tr('意见反馈'),
+            subtitle: tr('打不开、播不了、想加什么，都可以在这里说'),
+            icon: Icons.forum_outlined,
+            onTap: () => open(tr('意见反馈'), (_) => const FeedbackPage()),
           ),
           const _UpdateCheckTile(),
           const _ModulesTile(),
