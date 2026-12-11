@@ -156,24 +156,48 @@ function ffzyFind(title, episodeIndex) {
 }
 
 function request(url, referer, asJson) {
-  var response = host.fetch({
-    method: 'GET',
-    url: url,
-    headers: {
-      'User-Agent': UA,
-      Accept: asJson ? 'application/json' : 'text/html,application/xhtml+xml',
-      Referer: referer || SITE + '/',
-    },
-    timeoutMs: 25000,
-    anyStatus: true,
-    limit: 8 * 1024 * 1024,
-  });
-  if (response.status !== 200) throw new Error('AGE 接口 ' + response.status);
-  var body = String(response.body || '');
-  if (!asJson) return body;
-  var start = body.indexOf('{');
-  if (start < 0) throw new Error('AGE 返回的不是 JSON');
-  return JSON.parse(body.slice(start));
+  var lastFailure = '';
+  // AGE 的接口偶尔会瞬断（EOF / 连接重置），多试两次基本就过了。
+  for (var attempt = 0; attempt < 3; attempt++) {
+    var response;
+    try {
+      response = host.fetch({
+        method: 'GET',
+        url: url,
+        headers: {
+          'User-Agent': UA,
+          Accept: asJson ? 'application/json' : 'text/html,application/xhtml+xml',
+          Referer: referer || SITE + '/',
+        },
+        timeoutMs: 25000,
+        anyStatus: true,
+        limit: 8 * 1024 * 1024,
+      });
+    } catch (error) {
+      lastFailure = String((error && error.message) || error || '');
+      continue;
+    }
+    if (response.status === 403 || response.status === 404) {
+      throw new Error('AGE 接口 ' + response.status);
+    }
+    if (response.status !== 200) {
+      lastFailure = 'HTTP ' + response.status;
+      continue;
+    }
+    var body = String(response.body || '');
+    if (!asJson) return body;
+    var brace = body.indexOf('{');
+    if (brace < 0) {
+      lastFailure = '返回内容不是 JSON';
+      continue;
+    }
+    try {
+      return JSON.parse(body.slice(brace));
+    } catch (error) {
+      lastFailure = '解析 JSON 失败';
+    }
+  }
+  throw new Error('AGE 这会儿连不上，换一下网络或等会儿再试');
 }
 
 function decodeEntities(text) {
