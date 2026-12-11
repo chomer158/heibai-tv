@@ -108,11 +108,12 @@ func (d *Downloader) installBundledModulesLocked() {
 	}
 	removed := d.removedBundledModules()
 	for id, module := range modules {
-		if removed[id] {
-			continue
-		}
 		if installed, err := readModule(filepath.Join(d.moduleRoot(), id)); err == nil &&
 			!newerModuleVersion(module.manifest.Version, installed.manifest.Version) {
+			continue
+		}
+		// 用户删过的模块：老记录没版本号的，当这次要重装一遍。
+		if version, gone := removed[id]; gone && version != "" && !newerModuleVersion(module.manifest.Version, version) {
 			continue
 		}
 		if err := d.writeModuleLocked(id, module.raw, module.code); err != nil {
@@ -121,16 +122,24 @@ func (d *Downloader) installBundledModulesLocked() {
 	}
 }
 
-func (d *Downloader) removedBundledModules() map[string]bool {
-	removed := map[string]bool{}
+func (d *Downloader) removedBundledModules() map[string]string {
+	removed := map[string]string{}
 	raw, err := os.ReadFile(filepath.Join(d.moduleRoot(), bundledRemovedFile))
 	if err != nil {
+		return removed
+	}
+	// 新格式：{id: 删除时的版本}。老格式是 []string，按「没有版本」处理。
+	var versions map[string]string
+	if json.Unmarshal(raw, &versions) == nil && versions != nil {
+		for id, version := range versions {
+			removed[id] = version
+		}
 		return removed
 	}
 	var ids []string
 	if json.Unmarshal(raw, &ids) == nil {
 		for _, id := range ids {
-			removed[id] = true
+			removed[id] = ""
 		}
 	}
 	return removed
@@ -138,20 +147,22 @@ func (d *Downloader) removedBundledModules() map[string]bool {
 
 func (d *Downloader) markBundledRemoved(id string, removed bool) error {
 	set := d.removedBundledModules()
-	if !isBundledModule(id) || set[id] == removed {
+	if !isBundledModule(id) {
+		return nil
+	}
+	if _, exists := set[id]; exists == removed {
 		return nil
 	}
 	if removed {
-		set[id] = true
+		version := ""
+		if installed, err := readModule(filepath.Join(d.moduleRoot(), id)); err == nil {
+			version = installed.manifest.Version
+		}
+		set[id] = version
 	} else {
 		delete(set, id)
 	}
-	ids := make([]string, 0, len(set))
-	for name := range set {
-		ids = append(ids, name)
-	}
-	sort.Strings(ids)
-	raw, err := json.Marshal(ids)
+	raw, err := json.Marshal(set)
 	if err != nil {
 		return err
 	}
