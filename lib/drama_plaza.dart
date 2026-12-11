@@ -13,10 +13,12 @@ class PlazaComment {
     required this.mine,
     this.likes = 0,
     this.liked = false,
+    this.avatar = '',
   });
 
   final String id;
   final String name;
+  final String avatar;
   final String text;
   final int at;
   final bool mine;
@@ -31,6 +33,7 @@ class PlazaComment {
     mine: json['mine'] == true,
     likes: (json['likes'] as num?)?.toInt() ?? 0,
     liked: json['liked'] == true,
+    avatar: (json['avatar'] ?? '').toString(),
   );
 }
 
@@ -50,6 +53,7 @@ class PlazaPost {
     required this.mine,
     this.shares = 1,
     this.comments = 0,
+    this.avatar = '',
   });
 
   final String id;
@@ -65,6 +69,7 @@ class PlazaPost {
   final bool mine;
   final int shares;
   final int comments;
+  final String avatar;
 
   PlazaPost copyWith({
     int? likes,
@@ -84,6 +89,7 @@ class PlazaPost {
     mine: mine,
     shares: shares,
     comments: comments ?? this.comments,
+    avatar: avatar,
   );
 
   factory PlazaPost.fromJson(Map<String, dynamic> json) => PlazaPost(
@@ -100,6 +106,7 @@ class PlazaPost {
     mine: json['mine'] == true,
     shares: (json['shares'] as num?)?.toInt() ?? 1,
     comments: (json['comments'] as num?)?.toInt() ?? 0,
+    avatar: (json['avatar'] ?? '').toString(),
   );
 }
 

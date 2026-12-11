@@ -72,6 +72,20 @@ class DramaSocial {
 
   static Future<Map<String, dynamic>?> config() => _call('/config');
 
+  /// 把本地头像同步到服务器（广场里别人也能看到）。失败不抛，别影响本地设置。
+  static Future<bool> uploadAvatar(List<int> bytes, {String ext = 'png'}) async {
+    if (bytes.isEmpty) return false;
+    final e = ext.toLowerCase();
+    final type = e == 'webp' ? 'webp' : (e == 'jpg' || e == 'jpeg') ? 'jpeg' : 'png';
+    final data = 'data:image/$type;base64,${base64Encode(bytes)}';
+    try {
+      final result = await _call('/avatar', method: 'POST', body: {'image': data});
+      return result != null && result['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 社区弹幕：按 剧+集 拉一个时间窗（start ~ start+duration）。
   static Future<Map<String, dynamic>?> danmakuPage({
     required String dramaId,

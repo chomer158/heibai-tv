@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_language.dart';
+import '../../drama_social.dart';
 import '../../local_store.dart';
 import '../widgets/group_card.dart';
 
@@ -62,6 +64,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
     });
     try {
       await widget.store.saveAvatar(bytes, ext: ext);
+      // 顺手同步到服务器，广场里显示同一张；传不上去也不妨碍本地换头像。
+      unawaited(DramaSocial.uploadAvatar(bytes, ext: ext));
       if (mounted) setState(() {});
     } catch (failure) {
       if (mounted) {

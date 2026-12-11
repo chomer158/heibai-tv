@@ -415,7 +415,7 @@ class _PlazaCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _MiniAvatar(name: post.name),
+                        _MiniAvatar(name: post.name, avatar: post.avatar),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
@@ -488,16 +488,52 @@ class _PlazaCard extends StatelessWidget {
 
 /// 名字首字小头像，没头像图时用它占位。
 class _MiniAvatar extends StatelessWidget {
-  const _MiniAvatar({required this.name, this.size = 20});
+  const _MiniAvatar({required this.name, this.size = 20, this.avatar = ''});
 
   final String name;
   final double size;
+  final String avatar;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final trimmed = name.trim();
     final initial = trimmed.isEmpty ? '?' : trimmed.substring(0, 1);
+    final avatarPath = avatar.trim();
+    if (avatarPath.isNotEmpty) {
+      final url = avatarPath.startsWith('http')
+          ? avatarPath
+          : DramaPlaza.baseUrl + avatarPath;
+      return ClipOval(
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _fallback(colors, initial, size),
+        ),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: colors.primaryContainer,
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: size * 0.52,
+          fontWeight: FontWeight.w700,
+          color: colors.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
+
+  Widget _fallback(ColorScheme colors, String initial, double size) {
     return Container(
       width: size,
       height: size,
@@ -853,7 +889,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _MiniAvatar(name: comment.name, size: 30),
+              _MiniAvatar(name: comment.name, size: 30, avatar: comment.avatar),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
