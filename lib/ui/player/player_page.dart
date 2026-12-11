@@ -110,7 +110,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<void> _setFullScreen(bool value) => setWindowFullScreen(value);
 
   Future<void> _toggleFullscreen() async {
-    if (_playback.locked) return _say(tr('宸查攣瀹氾紝鐐瑰睆骞曟樉绀洪攣鍥炬爣'));
+    if (_playback.locked) return _say(tr('已锁定，点屏幕显示锁图标'));
     if (widget.padFullscreen case final pad?) {
       pad.value = !pad.value;
       _focus.requestFocus();
@@ -133,7 +133,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void _back() {
     if (_playback.locked) {
-      _say(tr('宸查攣瀹氾紝鐐瑰睆骞曟樉绀洪攣鍥炬爣'));
+      _say(tr('已锁定，点屏幕显示锁图标'));
     } else if (_fullscreen) {
       unawaited(_toggleFullscreen());
     } else if (_selecting) {
@@ -184,20 +184,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (target == null) return;
     _say(
       seconds > 0
-          ? tr('蹇繘鑷?{0}', [formatClock(target)])
-          : tr('鍚庨€€鑷?{0}', [formatClock(target)]),
+          ? tr('快进至 {0}', [formatClock(target)])
+          : tr('后退至 {0}', [formatClock(target)]),
     );
   }
 
   void _volume(double volume) =>
-      _say(volume == 0 ? tr('宸查潤闊?) : tr('闊抽噺 {0}%', [volume.round()]));
+      _say(volume == 0 ? tr('已静音') : tr('音量 {0}%', [volume.round()]));
 
   void _episode(int direction) {
     final target = _playback.index + direction;
-    if (target < 0) return _say(tr('宸茬粡鏄涓€闆?));
-    if (target >= _episodes.length) return _say(tr('宸茬粡鏄渶鍚庝竴闆?));
+    if (target < 0) return _say(tr('已经是第一集'));
+    if (target >= _episodes.length) return _say(tr('已经是最后一集'));
     unawaited(_playback.play(target));
-    _say(tr('绗?{0} 闆?, [_episodes[target].number]));
+    _say(tr('第 {0} 集', [_episodes[target].number]));
   }
 
   bool _key(KeyEvent event) {
@@ -364,7 +364,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
             Expanded(
               child: Text(
-                '${_drama.title} 路 ${_playback.episode.label}',
+                '${_drama.title} · ${_playback.episode.label}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -375,10 +375,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
             if (_selecting) ...[
               Text(
-                tr('宸查€?{0} 闆?, [_selected.length]),
+                tr('已选 {0} 集', [_selected.length]),
                 style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant),
               ),
-              TextButton(onPressed: _endSelection, child: Text(tr('鍙栨秷'))),
+              TextButton(onPressed: _endSelection, child: Text(tr('取消'))),
               TextButton(
                 onPressed: () => setState(() {
                   _selected.length == _episodes.length
@@ -388,13 +388,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         );
                 }),
                 child: Text(
-                  _selected.length == _episodes.length ? tr('鍙栨秷鍏ㄩ€?) : tr('鍏ㄩ€?),
+                  _selected.length == _episodes.length ? tr('取消全选') : tr('全选'),
                 ),
               ),
               FilledButton.icon(
                 onPressed: _selected.isEmpty ? null : _download,
                 icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(tr('涓嬭浇')),
+                label: Text(tr('下载')),
               ),
             ] else ...[
               FollowPill(
@@ -404,7 +404,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 onToggled: _focus.requestFocus,
               ),
               Semantics(
-                label: tr('涓嬭浇閫夐泦'),
+                label: tr('下载选集'),
                 button: true,
                 excludeSemantics: true,
                 child: IconButton(

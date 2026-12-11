@@ -259,19 +259,19 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     unawaited(HapticFeedback.selectionClick());
     setState(() => _panel = null);
     _session.setLocked(true);
-    _say(tr('宸查攣瀹氾紝鐐瑰睆骞曟樉绀洪攣鍥炬爣'));
+    _say(tr('已锁定，点屏幕显示锁图标'));
   }
 
   void _unlock() {
     unawaited(HapticFeedback.selectionClick());
     _session.setLocked(false);
     _show();
-    _say(tr('宸茶В閿?));
+    _say(tr('已解锁'));
   }
 
   void _tapUp(TapUpDetails details, double width, bool full) {
     if (_session.locked) {
-      _say(tr('宸查攣瀹氾紝鐐瑰睆骞曟樉绀洪攣鍥炬爣'));
+      _say(tr('已锁定，点屏幕显示锁图标'));
       return;
     }
     final x = details.localPosition.dx;
@@ -364,7 +364,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   void _back(bool full) {
     if (_session.locked) {
-      _say(tr('宸查攣瀹氾紝鐐瑰睆骞曟樉绀洪攣鍥炬爣'));
+      _say(tr('已锁定，点屏幕显示锁图标'));
       return;
     }
     if (_panel != null) {
@@ -396,7 +396,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(tr('鎾斁鍋忓ソ鏈兘淇濆瓨锛岃閲嶈瘯'))));
+    ).showSnackBar(SnackBar(content: Text(tr('播放偏好未能保存，请重试'))));
   }
 
   Future<void> _change(Future<void> Function() change) async {
@@ -680,7 +680,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 : 6,
           ),
           onUnlock: _unlock,
-          onBlocked: () => _say(tr('宸查攣瀹氾紝鐐瑰嚮閿佸浘鏍囪В閿?)),
+          onBlocked: () => _say(tr('已锁定，点击锁图标解锁')),
         ),
       ],
     );
@@ -718,7 +718,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             children: [
               _icon(
                 Icons.arrow_back_rounded,
-                tr('杩斿洖'),
+                tr('返回'),
                 () => unawaited(Navigator.maybePop(context)),
               ),
               if (PlayerHomeButton.available(context))
@@ -727,10 +727,10 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               if (widget.onMiniWindow case final onMiniWindow?)
                 _icon(
                   Icons.picture_in_picture_alt_rounded,
-                  tr('灏忕獥'),
+                  tr('小窗'),
                   onMiniWindow,
                 ),
-              _icon(Icons.settings_rounded, tr('鎾斁璁剧疆'), _openSettings),
+              _icon(Icons.settings_rounded, tr('播放设置'), _openSettings),
             ],
           ),
         ),
@@ -762,7 +762,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                     if (session.danmakuSupported) _danmakuButton(context),
                     _icon(
                       Icons.fullscreen_rounded,
-                      tr('鍏ㄥ睆'),
+                      tr('全屏'),
                       widget.onFullscreen ?? () => _rotate(false),
                       size: 40,
                     ),
@@ -816,7 +816,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           height: 56,
           child: Row(
             children: [
-              _icon(Icons.arrow_back_rounded, tr('閫€鍑哄叏灞?), () => _rotate(true)),
+              _icon(Icons.arrow_back_rounded, tr('退出全屏'), () => _rotate(true)),
               if (PlayerHomeButton.available(context))
                 const PlayerHomeButton(size: 44),
               const SizedBox(width: 4),
@@ -854,7 +854,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   onPressed: () => unawaited(session.switchRoute()),
                   icon: const Icon(Icons.swap_horiz_rounded),
                   color: Colors.white,
-                  tooltip: tr('鎹㈢嚎璺?),
+                  tooltip: tr('换线路'),
                   style: IconButton.styleFrom(fixedSize: const Size.square(44)),
                 ),
               FollowIcon(
@@ -896,12 +896,12 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               if (widget.onMiniWindow case final onMiniWindow?)
                 _icon(
                   Icons.picture_in_picture_alt_rounded,
-                  tr('灏忕獥'),
+                  tr('小窗'),
                   onMiniWindow,
                 ),
               _icon(
                 Icons.settings_rounded,
-                tr('鎾斁璁剧疆'),
+                tr('播放设置'),
                 () => _openPanel(_Panel.settings),
               ),
             ],
@@ -927,7 +927,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               const SizedBox(width: 8),
               _icon(
                 Icons.skip_previous_rounded,
-                tr('涓婁竴闆?),
+                tr('上一集'),
                 session.hasPrevious
                     ? () => unawaited(session.previous())
                     : null,
@@ -935,14 +935,14 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               ),
               _icon(
                 Icons.skip_next_rounded,
-                tr('涓嬩竴闆?),
+                tr('下一集'),
                 session.hasNext ? () => unawaited(session.next()) : null,
                 iconSize: 28,
               ),
               const Spacer(),
               _icon(
                 Icons.playlist_play_rounded,
-                tr('閫夐泦'),
+                tr('选集'),
                 () => _openPanel(_Panel.episodes),
                 iconSize: 28,
               ),
@@ -950,7 +950,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 link: _links[_Panel.quality]!,
                 child: _textButton(
                   session.qualityLabel,
-                  tr('娓呮櫚搴?),
+                  tr('清晰度'),
                   ready && !session.local
                       ? () => _openPanel(_Panel.quality)
                       : null,
@@ -960,7 +960,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 link: _links[_Panel.speed]!,
                 child: _textButton(
                   '${session.speed}x',
-                  tr('鍊嶉€?),
+                  tr('倍速'),
                   ready ? () => _openPanel(_Panel.speed) : null,
                   bold: true,
                 ),
@@ -969,7 +969,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 link: _links[_Panel.fit]!,
                 child: _icon(
                   Icons.aspect_ratio_rounded,
-                  tr('鐢婚潰姣斾緥 路 {0}', [session.videoFit.label]),
+                  tr('画面比例 · {0}', [session.videoFit.label]),
                   () => _openPanel(_Panel.fit),
                   color: session.videoFit == VideoFit.auto
                       ? null
@@ -978,7 +978,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               ),
               _icon(
                 Icons.fullscreen_exit_rounded,
-                tr('閫€鍑哄叏灞?),
+                tr('退出全屏'),
                 () => _rotate(true),
               ),
             ],
@@ -992,7 +992,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final playing = !_session.paused;
     return _icon(
       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-      playing ? tr('鏆傚仠') : tr('鎾斁'),
+      playing ? tr('暂停') : tr('播放'),
       _session.ready ? _session.togglePlayback : null,
       size: size,
       iconSize: iconSize,
@@ -1023,7 +1023,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final enabled = _session.danmakuEnabled;
     return _icon(
       enabled ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
-      enabled ? tr('鍏抽棴寮瑰箷') : tr('鎵撳紑寮瑰箷'),
+      enabled ? tr('关闭弹幕') : tr('打开弹幕'),
       () => _change(_session.toggleDanmaku),
       color: enabled ? Theme.of(context).colorScheme.primary : null,
       size: 40,
@@ -1186,8 +1186,8 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 color: Colors.white,
               ),
               Text(
-                tr('{0} {1} 绉?, [
-                  forward ? tr('蹇繘') : tr('蹇€€'),
+                tr('{0} {1} 秒', [
+                  forward ? tr('快进') : tr('快退'),
                   _streak.abs() * 10,
                 ]),
                 style: const TextStyle(
@@ -1216,7 +1216,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       children: [
         const Icon(Icons.fast_forward_rounded, size: 16, color: Colors.white),
         Text(
-          tr('{0}鎾斁涓?, [_session.store.playbackPreferences.boostLabel]),
+          tr('{0}播放中', [_session.store.playbackPreferences.boostLabel]),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 14,
@@ -1240,7 +1240,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     ];
     final level = battery.level.clamp(0, 100);
     return Semantics(
-      label: tr('鐢甸噺 {0}%', [level]),
+      label: tr('电量 {0}%', [level]),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1280,7 +1280,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               style: const TextStyle(color: Colors.white, fontSize: 13),
             ),
           ),
-          TextButton(onPressed: _session.saveProgress, child: Text(tr('閲嶈瘯淇濆瓨'))),
+          TextButton(onPressed: _session.saveProgress, child: Text(tr('重试保存'))),
         ],
       ),
     ),
@@ -1300,11 +1300,11 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           children: [
             SheetHeader(
               children: [
-                Text(episodes ? tr('閫夐泦') : tr('鎾斁璁剧疆'), style: sheetTitle),
+                Text(episodes ? tr('选集') : tr('播放设置'), style: sheetTitle),
                 Expanded(
                   child: Text(
                     episodes
-                        ? tr('鍏?{0} 闆?, [session.lineEpisodes.length])
+                        ? tr('共 {0} 集', [session.lineEpisodes.length])
                         : '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1317,7 +1317,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 IconButton(
                   onPressed: _closePanel,
                   icon: const Icon(Icons.close_rounded),
-                  tooltip: tr('鍏抽棴'),
+                  tooltip: tr('关闭'),
                 ),
               ],
             ),
@@ -1375,7 +1375,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           _ => _options<int>(
             values: [...session.qualities, 0],
             selected: session.quality,
-            label: (value) => value == 0 ? tr('鑷姩') : '${value}P',
+            label: (value) => value == 0 ? tr('自动') : '${value}P',
             onSelected: (value) => _change(() => session.setQuality(value)),
           ),
         },
@@ -1442,7 +1442,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (index, label) in [tr('绠€浠?), tr('閫夐泦')].indexed)
+                      for (final (index, label) in [tr('简介'), tr('选集')].indexed)
                         Expanded(child: _tabButton(context, index, label)),
                     ],
                   ),
@@ -1521,8 +1521,8 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final drama = session.detail.drama;
     final meta = [
       SourceSite.byId(drama.source).name,
-      tr('鍏?{0} 闆?, [session.lineEpisodes.length]),
-      if (drama.releaseLabel != tr('鐘舵€佹湭鐭?)) drama.releaseLabel,
+      tr('共 {0} 集', [session.lineEpisodes.length]),
+      if (drama.releaseLabel != tr('状态未知')) drama.releaseLabel,
       if (drama.category.isNotEmpty) drama.category,
     ];
     final description = drama.description.trim();
@@ -1557,12 +1557,12 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
           ],
         ),
         Text(
-          meta.join(' 路 '),
+          meta.join(' · '),
           style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 10),
         Text(
-          description.isEmpty ? tr('鏆傛棤绠€浠?) : description,
+          description.isEmpty ? tr('暂无简介') : description,
           style: TextStyle(
             fontSize: 14,
             height: 1.6,
@@ -1582,7 +1582,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               tagSize: 12,
               sectionSize: 15,
               collapsed: false,
-              currentStatus: tr('姝ｅ湪鎾斁'),
+              currentStatus: tr('正在播放'),
               onSelected: (season) => unawaited(_playSeason(season)),
             ),
           ),
@@ -1593,7 +1593,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
   Future<void> _playSeason(DramaSeason season) async {
     if (_session.switchingSeason) return;
     if (!await _session.playSeason(season) && mounted) {
-      _say(tr('{0}鍒囨崲澶辫触锛岃绋嶅悗閲嶈瘯', [season.label]));
+      _say(tr('{0}切换失败，请稍后重试', [season.label]));
     }
   }
 
@@ -1603,9 +1603,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final episodes = session.lineEpisodes;
     final drama = session.detail.drama;
     final all = _selected.length == episodes.length;
-    final status = drama.releaseLabel == tr('鐘舵€佹湭鐭?)
+    final status = drama.releaseLabel == tr('状态未知')
         ? ''
-        : '${drama.releaseLabel} 路 ';
+        : '${drama.releaseLabel} · ';
     final header = SizedBox(
       height: 48,
       child: Padding(
@@ -1615,8 +1615,8 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             Expanded(
               child: Text(
                 _selecting
-                    ? tr('宸查€?{0} 闆?, [_selected.length])
-                    : tr('{0}鍏?{1} 闆?, [status, episodes.length]),
+                    ? tr('已选 {0} 集', [_selected.length])
+                    : tr('{0}共 {1} 集', [status, episodes.length]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
@@ -1626,7 +1626,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               IconButton(
                 onPressed: () => _select(true),
                 icon: const Icon(Icons.download_rounded),
-                tooltip: tr('涓嬭浇閫夐泦'),
+                tooltip: tr('下载选集'),
               ),
           ],
         ),
@@ -1656,7 +1656,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               children: [
                 TextButton(
                   onPressed: () => _select(false),
-                  child: Text(tr('鍙栨秷')),
+                  child: Text(tr('取消')),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -1666,13 +1666,13 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                             List.generate(episodes.length, (i) => i),
                           );
                   }),
-                  child: Text(all ? tr('鍙栨秷鍏ㄩ€?) : tr('鍏ㄩ€?)),
+                  child: Text(all ? tr('取消全选') : tr('全选')),
                 ),
                 const Spacer(),
                 FilledButton.icon(
                   onPressed: _selected.isEmpty ? null : _download,
                   icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(tr('涓嬭浇')),
+                  label: Text(tr('下载')),
                 ),
               ],
             ),
