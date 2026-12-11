@@ -1252,7 +1252,14 @@ class PlaybackSession extends ChangeNotifier {
         }
       });
       if (!_current(ticket)) return;
-      prepared = retained != null
+      final webUrl = _webUrl;
+      _webUrl = null;
+      prepared = webUrl != null
+          ? PlaybackPlan(
+              url: webUrl,
+              headers: const {'Referer': 'https://www.agedm.io/'},
+            )
+          : retained != null
           ? await _loader.fallback(retained!)
           : warmed != null
           ? await _loader.use(warmed)
@@ -1747,6 +1754,16 @@ class PlaybackSession extends ChangeNotifier {
     if (!wasEngaged) unawaited(_limitCache(player, false));
     if (ready) unawaited(player.play());
     _notify();
+  }
+
+  String? _webUrl;
+
+  /// 用网页里抓到的地址播这一集（AGE 的加密只能在它的播放页里解）。
+  Future<void> playFromWeb(String url) {
+    final target = url.trim();
+    if (target.isEmpty) return Future<void>.value();
+    _webUrl = target;
+    return play(_index);
   }
 
   Future<void> retry() =>

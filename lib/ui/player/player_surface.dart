@@ -1405,6 +1405,101 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
   WebViewController? _web;
 
   /// 把 AGE 的播放页直接嵌在播放器区域里，不跳新页面。
+  static const _ageHookJs = r'''
+(function(){
+  if (window.__ageHooked) return;
+  window.__ageHooked = true;
+  function report(u){
+    try {
+      if (!u || typeof u !== 'string') return;
+      if (u.indexOf('.m3u8') < 0) return;
+      if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
+    } catch(e) {}
+  }
+  try {
+    var of = window.fetch;
+    if (of) window.fetch = function(input, init){
+      try { report(typeof input === 'string' ? input : (input && input.url)); } catch(e) {}
+      return of.apply(this, arguments);
+    };
+  } catch(e) {}
+  try {
+    var xo = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function(m, u){
+      try { report(u); } catch(e) {}
+      return xo.apply(this, arguments);
+    };
+  } catch(e) {}
+  try {
+    var d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    if (d && d.set) {
+      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+        configurable: true,
+        get: d.get,
+        set: function(v){ try { report(String(v)); } catch(e) {} return d.set.call(this, v); }
+      });
+    }
+  } catch(e) {}
+  try {
+    var LS = window.Hls;
+    if (LS && LS.prototype && LS.prototype.loadSource) {
+      var ol = LS.prototype.loadSource;
+      LS.prototype.loadSource = function(u){ try { report(String(u)); } catch(e) {} return ol.apply(this, arguments); };
+    }
+  } catch(e) {}
+})();
+''';
+
+  void _injectAgeHook(WebViewController c) {
+    c.runJavaScript(_ageHookJs).catchError((_) => '');
+  }
+
+  /// 开 AGE 的播放页，hook 它取地址的动作；抓到 m3u8 就用它直接播。
+  void _openAgeInlineHook() {
+    final drama = widget.session.detail.drama;
+    final episodes = widget.session.lineEpisodes;
+    if (episodes.isEmpty) return;
+    final index = widget.session.index.clamp(0, episodes.length - 1).toInt();
+    final url =
+        'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
+    var hit = false;
+    Timer? timer;
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
+      ..addJavaScriptChannel(
+        'AgeMedia',
+        onMessageReceived: (msg) {
+          final u = msg.message.trim();
+          if (u.isEmpty || hit) return;
+          hit = true;
+          timer?.cancel();
+          widget.session.playFromWeb(u);
+          if (mounted) setState(() => _web = null);
+        },
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: guardNavigation,
+          onPageStarted: (_) => _injectAgeHook(controller),
+          onPageFinished: (_) => _injectAgeHook(controller),
+        ),
+      )
+      ..loadRequest(Uri.parse(url));
+    setState(() => _web = controller);
+    timer = Timer.periodic(const Duration(milliseconds: 800), (t) {
+      if (!mounted || hit) {
+        t.cancel();
+        return;
+      }
+      _injectAgeHook(controller);
+    });
+  }
+
   void _openAgeInline() {
     final drama = widget.session.detail.drama;
     final episodes = widget.session.lineEpisodes;
@@ -1559,10 +1654,14 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                             .toInt();
                         final url =
                             'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
-                        await launchUrl(
-                          Uri.parse(url),
-                          mode: LaunchMode.externalApplication,
-                        );
+                        if (Platform.isAndroid || Platform.isIOS) {
+                          _openAgeInlineHook();
+                        } else {
+                          await launchUrl(
+                            Uri.parse(url),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
                       },
                       child: Text(
                         Platform.isAndroid || Platform.isIOS
