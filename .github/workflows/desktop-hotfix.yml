@@ -2,6 +2,15 @@ name: Desktop packages hotfix
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 要构建的提交（默认 1.1.111）
+        required: true
+        default: c069f91784747fc5636a09c10bf314f9b1db7d63
+      tag:
+        description: 上传到哪个 Release
+        required: true
+        default: app-v1.1.111
 
 permissions:
   contents: write
@@ -13,7 +22,7 @@ env:
   MODULE_UPDATE_URL: ${{ vars.MODULE_UPDATE_URL }}
   MODULE_UPDATE_PUBLIC_KEY: ${{ vars.MODULE_UPDATE_PUBLIC_KEY }}
   PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
-  BUNDLED_MODULES: bundled-modules/hongguo,bundled-modules/huangguobang,bundled-modules/duanjuapi,bundled-modules/huangdoushuang,bundled-modules/drama91,bundled-modules/agedm,bundled-modules/huangguowang,bundled-modules/agedm2
+  BUNDLED_MODULES: bundled-modules/hongguo,bundled-modules/huangguobang,bundled-modules/duanjuapi,bundled-modules/huangdoushuang,bundled-modules/drama91,bundled-modules/agedm,bundled-modules/huangguowang,bundled-modules/agedm2,bundled-modules/omofun
   PYTHONUTF8: '1'
   PROJECT_URL: ${{ vars.PROJECT_URL }}
   TELEGRAM_GROUP_URL: ${{ vars.TELEGRAM_GROUP_URL }}
@@ -26,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4af802fcbb4a50fe3a6a2f28d426586fce3e5512
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: native/go.mod
@@ -67,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4af802fcbb4a50fe3a6a2f28d426586fce3e5512
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: native/go.mod
@@ -105,6 +114,7 @@ jobs:
 
   upload:
     needs: [windows, linux]
+    if: ${{ always() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -116,4 +126,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload app-v1.1.76-271 release/* --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "${{ inputs.tag }}" release/* --clobber --repo "$GITHUB_REPOSITORY"
