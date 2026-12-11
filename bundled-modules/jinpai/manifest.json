@@ -1,7 +1,7 @@
 {
   "id": "jinpai",
   "name": "金牌动漫",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "金牌动漫画库，只出动漫，按日番/国漫分类",
   "runtime": "js",
   "api": 1,
