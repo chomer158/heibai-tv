@@ -9,18 +9,18 @@ from urllib.parse import quote
 ICON_PATH = 'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png'
 TINT_COLOR = '#FF664F'
 DEVELOPER_NAME = 'Xanerix'
-DISPLAY_NAME = '小果影视'
+DISPLAY_NAME = '黑白短剧库'
 DESCRIPTION = '影视聚合播放器，支持红果等站源、下载、弹幕与多用户。'
 
 CHANNELS = {
     'stable': {
         'identifier': 'com.guoapp.altstore.stable',
-        'name': '小果影视',
+        'name': '黑白短剧库',
         'subtitle': '正式版更新源',
     },
     'nightly': {
         'identifier': 'com.guoapp.altstore.nightly',
-        'name': '小果影视 每夜测试版',
+        'name': '黑白短剧库 每夜测试版',
         'subtitle': '每日自动构建的测试版更新源',
     },
 }
