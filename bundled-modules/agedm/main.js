@@ -113,6 +113,38 @@ function ffzyShareUrl(shareUrl) {
   }
 }
 
+var ZY_API = "https://360zyzz.com/api.php/provide/vod/";
+function zyFind(title, episodeIndex) {
+  var core = omofunCoreName(title);
+  if (!core) return "";
+  var body;
+  try {
+    body = request(ZY_API + "?ac=detail&wd=" + encodeURIComponent(core), "https://360zyzz.com/", true);
+  } catch (e) {
+    return "";
+  }
+  var list = (body && body.list) || [];
+  var best = null;
+  var bestScore = 0;
+  for (var i = 0; i < list.length; i++) {
+    var other = omofunCoreName(String(list[i].vod_name || ""));
+    if (!other) continue;
+    var score = 0;
+    if (other === core) score = 100;
+    else if (other.indexOf(core) >= 0 || core.indexOf(other) >= 0) score = 60;
+    if (score > bestScore) { bestScore = score; best = list[i]; }
+  }
+  if (!best || bestScore < 60) return "";
+  var groups = String(best.vod_play_url || "").split("$$$");
+  for (var g = 0; g < groups.length; g++) {
+    var eps = groups[g].split("#");
+    var pick = eps[Math.min(episodeIndex - 1, eps.length - 1)] || "";
+    var u = pick.split("$").pop();
+    if (/\.m3u8([?#]|$)/i.test(u)) return u;
+  }
+  return "";
+}
+
 function ffzyFind(title, episodeIndex) {
   var core = omofunCoreName(title);
   if (!core) return '';
@@ -636,6 +668,8 @@ module.exports = {
     }
     var ffzy = ffzyFind(title, index);
     if (ffzy) candidates.push({ url: ffzy, referer: "http://ffzy.tv/" });
+    var zy = zyFind(title, index);
+    if (zy) candidates.push({ url: zy, referer: "https://360zyzz.com/" });
     var fallback = omofunFind(title, index);
     if (fallback) candidates.push({ url: fallback, referer: OMOFUN + "/" });
     if (!candidates.length) throw new Error("这部在 AGE、非凡、OmoFun、金牌都没找到能播的片源；换一部看看");
