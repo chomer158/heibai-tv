@@ -17,6 +17,7 @@ class PlazaPost {
     required this.likes,
     required this.liked,
     required this.mine,
+    this.shares = 1,
   });
 
   final String id;
@@ -30,6 +31,7 @@ class PlazaPost {
   final int likes;
   final bool liked;
   final bool mine;
+  final int shares;
 
   factory PlazaPost.fromJson(Map<String, dynamic> json) => PlazaPost(
     id: (json['id'] ?? '').toString(),
@@ -43,6 +45,7 @@ class PlazaPost {
     likes: (json['likes'] as num?)?.toInt() ?? 0,
     liked: json['liked'] == true,
     mine: json['mine'] == true,
+    shares: (json['shares'] as num?)?.toInt() ?? 1,
   );
 }
 

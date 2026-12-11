@@ -75,6 +75,7 @@ class _PlazaPageState extends State<PlazaPage> {
         likes: count,
         liked: liked,
         mine: post.mine,
+        shares: post.shares,
       );
     });
     final state = await DramaPlaza.toggleLike(post.id);
@@ -92,6 +93,7 @@ class _PlazaPageState extends State<PlazaPage> {
         likes: state.likes,
         liked: state.liked,
         mine: post.mine,
+        shares: post.shares,
       );
     });
   }
@@ -308,9 +310,12 @@ class _PlazaCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            [post.name.isEmpty ? tr('匿名') : post.name, when]
-                                .where((s) => s.isNotEmpty)
-                                .join(' · '),
+                            [
+                              post.name.isEmpty ? tr('匿名') : post.name,
+                              when,
+                              if (post.shares > 1)
+                                tr('被分享 {0} 次', [post.shares]),
+                            ].where((s) => s.isNotEmpty).join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
