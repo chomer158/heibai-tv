@@ -1597,6 +1597,35 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     }
   }
 
+  Widget _lineBar(BuildContext context) {
+    final lines = _session.detail.lines.keys.toList();
+    final current = _session.currentLine;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: lines.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final name = lines[index];
+            final active = current.isEmpty ? index == 0 : name == current;
+            return ChoiceChip(
+              label: Text(name),
+              selected: active,
+              showCheckmark: false,
+              onSelected: (_) => setState(() {
+                _session.selectLine(name);
+                _selected.clear();
+              }),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _episodes(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final session = _session;
@@ -1634,6 +1663,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     );
     return Column(
       children: [
+        if (session.detail.hasLines) _lineBar(context),
         Expanded(
           child: EpisodeGrid(
             header: header,
