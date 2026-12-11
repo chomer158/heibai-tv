@@ -345,6 +345,7 @@ class PlaybackSession extends ChangeNotifier {
   int _index;
   int _openedIndex = -1;
   int _generation = 0;
+  int _openAttempts = 0;
   int? _openingVideoGeneration;
   String _preloadDecision = '';
   DateTime _queueRetryAt = DateTime(2000);
@@ -1087,6 +1088,13 @@ class PlaybackSession extends ChangeNotifier {
       ].join(','),
     );
     await platform.setProperty('network-timeout', '20');
+    // 弱网/断流自动重连：mpv 默认掉线就结束，不会自己接回来。
+    // 交给 FFmpeg 在读取层按 0/1/3/7 秒重试，HLS 分片也覆盖；404/503 不重试，避免坏清单空转。
+    await platform.setProperty(
+      'stream-lavf-o',
+      'reconnect=1,reconnect_on_network_error=1,reconnect_streamed=1,'
+      'reconnect_delay_max=7',
+    );
     if (Platform.isIOS) {
       await platform.setProperty('vid', _videoHidden ? 'no' : 'auto');
     }
@@ -1097,8 +1105,10 @@ class PlaybackSession extends ChangeNotifier {
     double position = 0,
     PlaybackRecoveryAction? recovery,
     bool playWhenReady = true,
+    int openAttempt = 0,
   }) async {
     if (!_usable || index < 0 || index >= detail.episodes.length) return;
+    _openAttempts = openAttempt;
     _queueRetryAt = DateTime(2000);
     endBoost();
     _staleAudio = false;
@@ -1254,6 +1264,30 @@ class PlaybackSession extends ChangeNotifier {
           }
         } else {
           if (prepared != null) await _release(prepared.session);
+          if (_current(ticket) && _openAttempts < 2) {
+            _openAttempts++;
+            DiaryService.add(
+              '[Play] 打开失败，第 $_openAttempts 次自动重试：${_diagnostic(error)}',
+            );
+            _loading = true;
+            _loadingMessage = tr('正在重试播放');
+            _notify();
+            Future<void>.delayed(
+              Duration(milliseconds: 700 * _openAttempts * _openAttempts),
+              () {
+                if (_closed || !_current(ticket)) return;
+                unawaited(
+                  play(
+                    index,
+                    position: position,
+                    playWhenReady: playWhenReady,
+                    openAttempt: _openAttempts,
+                  ),
+                );
+              },
+            );
+            return;
+          }
           if (_current(ticket)) {
             DiaryService.add('[Play] 无法播放：${_diagnostic(error)}');
             _loading = false;

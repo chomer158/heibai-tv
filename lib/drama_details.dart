@@ -64,6 +64,11 @@ class DramaDetails extends ChangeNotifier {
     _notify();
   }
 
+  static const _retryDelays = [
+    Duration(milliseconds: 900),
+    Duration(seconds: 3),
+  ];
+
   Future<void> load() async {
     if (!allowed) return;
     final generation = ++_generation;
@@ -73,24 +78,35 @@ class DramaDetails extends ChangeNotifier {
     if (!_seasons.any((season) => season.drama.id == _drama.id)) {
       unawaited(_loadSeasons(generation));
     }
-    try {
-      final detail = await repository.detail(_drama);
-      if (!_current(generation)) return;
-      _drama = repository.catalogUpdates.current(_drama).merge(detail.drama);
-      _episodes = detail.episodes;
-      _warning = detail.warning;
-      _group = groupCount == 0 ? 0 : resumeIndex ~/ episodeGroupSize;
-      _loading = false;
-      _notify();
-      repository.catalogUpdates.publish(_drama, retryCover: true);
-      unawaited(store.refreshDrama(_drama).catchError((Object _) {}));
-      unawaited(_supplement(generation));
-    } catch (error) {
-      if (!_current(generation)) return;
-      _error = error.toString();
-      _loading = false;
-      _notify();
-      repository.catalogUpdates.publish(_drama, retryCover: true);
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final detail = await repository.detail(_drama);
+        if (!_current(generation)) return;
+        _drama = repository.catalogUpdates.current(_drama).merge(detail.drama);
+        _episodes = detail.episodes;
+        _warning = detail.warning;
+        _group = groupCount == 0 ? 0 : resumeIndex ~/ episodeGroupSize;
+        _loading = false;
+        _notify();
+        repository.catalogUpdates.publish(_drama, retryCover: true);
+        unawaited(store.refreshDrama(_drama).catchError((Object _) {}));
+        unawaited(_supplement(generation));
+        return;
+      } catch (error) {
+        if (!_current(generation)) return;
+        if (attempt < _retryDelays.length) {
+          // 网络抖一下不算失败：页面先保持「加载中」，过一会儿自己再试。
+          debugPrint('[Detail] 第 ${attempt + 1} 次失败，自动重试：$error');
+          await Future<void>.delayed(_retryDelays[attempt]);
+          if (!_current(generation)) return;
+          continue;
+        }
+        _error = error.toString();
+        _loading = false;
+        _notify();
+        repository.catalogUpdates.publish(_drama, retryCover: true);
+        return;
+      }
     }
   }
 

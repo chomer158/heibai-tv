@@ -7,31 +7,66 @@ const idPattern = /^[1-9][0-9]{0,17}$/;
 // 题材分类：这个站没有分类接口，用它的搜索接口按题材词自动归类
 const GENRES = ["穿越", "重生", "甜宠", "战神", "系统", "复仇", "都市", "古装", "逆袭", "总裁"];
 
+// 直连优先；直连超时/失败再走自家中转（中转出口在服务器，只放行黄果域名）
+const relayBase = "https://f.huajijiang.app/ds/relay?u=";
+const directTimeoutMs = 9000;
+const relayTimeoutMs = 20000;
+
 function apiUrl(path) {
   return siteBaseUrl + path;
 }
 
-function getJson(path, origin) {
-  const url = apiUrl(path);
-  const response = host.fetch({
-    method: "GET",
+function relayUrl(target) {
+  return relayBase + encodeURIComponent(target);
+}
+
+function requestOnce(method, url, referer, body, timeoutMs) {
+  const headers = {
+    "User-Agent": userAgent,
+    Accept: "application/json",
+    Referer: referer || siteBaseUrl + "/",
+  };
+  if (method === "POST") {
+    headers["Content-Type"] = "application/json";
+    headers["Origin"] = siteBaseUrl;
+  }
+  const options = {
+    method,
     url,
-    headers: {
-      "User-Agent": userAgent,
-      Accept: "application/json",
-      Referer: origin || siteBaseUrl + "/",
-    },
-    timeoutMs: 25000,
+    headers,
+    timeoutMs,
     anyStatus: true,
     limit: 8 * 1024 * 1024,
-  });
-  if (response.status !== 200) {
-    throw new Error("黄果短剧接口 " + response.status);
+  };
+  if (body) options.body = body;
+  return host.fetch(options);
+}
+
+function parseJsonBody(body, label) {
+  const text = String(body || "");
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error(label + "返回的不是 JSON");
+  return JSON.parse(text.slice(start));
+}
+
+function requestJson(method, path, referer, body, label) {
+  const target = apiUrl(path);
+  const fallbackReferer = referer || siteBaseUrl + "/";
+  try {
+    const direct = requestOnce(method, target, fallbackReferer, body, directTimeoutMs);
+    if (direct.status === 200) return parseJsonBody(direct.body, label);
+  } catch (err) {
+    // 直连挂了，落到下面的中转
   }
-  const body = String(response.body || "");
-  const start = body.indexOf("{");
-  if (start < 0) throw new Error("黄果短剧接口返回的不是 JSON");
-  const json = JSON.parse(body.slice(start));
+  const relayed = requestOnce(method, relayUrl(target), fallbackReferer, body, relayTimeoutMs);
+  if (relayed.status !== 200) {
+    throw new Error((label === "黄果短剧播放接口" ? "黄果短剧播放接口 " : "黄果短剧接口 ") + relayed.status);
+  }
+  return parseJsonBody(relayed.body, label);
+}
+
+function getJson(path, origin) {
+  const json = requestJson("GET", path, origin, "", "黄果短剧接口");
   if (json && json.status === 0 && json.msg) {
     throw new Error("黄果短剧：" + json.msg);
   }
@@ -39,28 +74,7 @@ function getJson(path, origin) {
 }
 
 function postJson(path, referer) {
-  const response = host.fetch({
-    method: "POST",
-    url: apiUrl(path),
-    body: "{}",
-    headers: {
-      "User-Agent": userAgent,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Origin: siteBaseUrl,
-      Referer: referer || siteBaseUrl + "/",
-    },
-    timeoutMs: 25000,
-    anyStatus: true,
-    limit: 8 * 1024 * 1024,
-  });
-  if (response.status !== 200) {
-    throw new Error("黄果短剧播放接口 " + response.status);
-  }
-  const body = String(response.body || "");
-  const start = body.indexOf("{");
-  if (start < 0) throw new Error("黄果短剧播放接口返回的不是 JSON");
-  const json = JSON.parse(body.slice(start));
+  const json = requestJson("POST", path, referer, "{}", "黄果短剧播放接口");
   if (!json || json.status !== 1) {
     throw new Error("黄果短剧：" + ((json && json.msg) || "播放接口没给地址"));
   }
