@@ -760,6 +760,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                     _clock(13),
                     const Spacer(),
                     if (session.danmakuSupported) _danmakuButton(context),
+                    if (session.danmakuSupported) _sendDanmakuButton(context),
                     _icon(
                       Icons.fullscreen_rounded,
                       tr('全屏'),
@@ -1018,6 +1019,47 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       );
     },
   );
+
+  Widget _sendDanmakuButton(BuildContext context) => _icon(
+    Icons.add_comment_outlined,
+    tr('发弹幕'),
+    () => _composeDanmaku(context),
+    size: 40,
+  );
+
+  Future<void> _composeDanmaku(BuildContext context) async {
+    final session = _session;
+    final input = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('发弹幕')),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          maxLength: 60,
+          decoration: InputDecoration(hintText: tr('说点什么…')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop<String>(),
+            child: Text(tr('取消')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(input.text.trim()),
+            child: Text(tr('发送')),
+          ),
+        ],
+      ),
+    );
+    input.dispose();
+    if (text == null || text.isEmpty) return;
+    final error = await session.sendDanmaku(text);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? tr('弹幕发出去了'))),
+    );
+  }
 
   Widget _danmakuButton(BuildContext context) {
     final enabled = _session.danmakuEnabled;

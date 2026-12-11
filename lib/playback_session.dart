@@ -2303,6 +2303,19 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   @override
+  /// 在当前播放位置发一条弹幕；返回 null 表示成功，否则是给用户看的提示。
+  Future<String?> sendDanmaku(String text) async {
+    final story = detail.drama;
+    final ep = episode;
+    final result = await DramaSocial.postDanmaku(
+      dramaId: story.id,
+      episode: '${ep.number}',
+      text: text,
+      timeMs: player.state.position.inMilliseconds,
+    );
+    return result?['ok'] == true ? null : tr('没发出去，再试一次');
+  }
+
   void dispose() {
     if (_disposal != null) return;
     _disposal = _disposeSession();
