@@ -1,7 +1,7 @@
 {
   "id": "agedm",
   "name": "AGE动漫",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "description": "AGE动漫在线番剧，分类按站内来",
   "runtime": "js",
   "api": 1,

@@ -520,6 +520,8 @@ module.exports = {
   source: 'agedm',
 
   validCategory: function (category) {
+    // agef: 是官网目录那整屏筛选（地区/版本/年份…），catalogPage 里单独处理。
+    if (String(category || '').indexOf('agef:') === 0) return true;
     return category === '' || category === 'all' || category === 'lianzai' || category === 'wanjie';
   },
 
