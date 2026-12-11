@@ -625,6 +625,9 @@ module.exports = {
     if (!entry || !entry[1]) throw new Error('AGE 播放地址缺失');
     var code = String(entry[1]);
     var title = String((data.video && data.video.name) || "");
+    // 优先金牌：拿到就用，不参与测速。
+    var gold = goldFind(title, index);
+    if (gold) return { url: gold, referer: goldPickHost() + "/" };
     var candidates = [];
     if (/^https?:\/\//.test(code) && /\.m3u8/.test(code)) {
       candidates.push({ url: code, referer: SITE + "/" });
@@ -633,8 +636,6 @@ module.exports = {
     if (ffzy) candidates.push({ url: ffzy, referer: "http://ffzy.tv/" });
     var fallback = omofunFind(title, index);
     if (fallback) candidates.push({ url: fallback, referer: OMOFUN + "/" });
-    var gold = goldFind(title, index);
-    if (gold) candidates.push({ url: gold, referer: goldPickHost() + "/" });
     if (!candidates.length) throw new Error("这部在 AGE、非凡、OmoFun、金牌都没找到能播的片源；换一部看看");
     return pickFastest(candidates, title + "|" + index);
   },
