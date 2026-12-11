@@ -318,6 +318,7 @@ class Episode {
           : fallback,
       vip = raw['vip'] == true,
       vertical = raw['vertical'] as bool?,
+      line = (raw['line'] as String? ?? '').trim(),
       audio = raw['mediaType'] == 'audio';
   final Map<String, dynamic> raw;
   final String id;
@@ -325,6 +326,8 @@ class Episode {
   final int number;
   final bool vip;
   final bool? vertical;
+  /// 线路名（同一部剧的不同播放来源）。空表示模块没给线路，按单线路处理。
+  final String line;
   final bool audio;
 
   static final _numbered = RegExp(
@@ -349,11 +352,17 @@ class DramaDetail {
     this.episodes, {
     this.warning = '',
     this.seasons = const [],
+    this.lines = const {},
   });
   final Drama drama;
   final List<Episode> episodes;
   final String warning;
   final List<DramaSeason> seasons;
+  /// 线路名 → 该线路自己的集数。只有一条（或没有线路信息）时是空的单组。
+  final Map<String, List<Episode>> lines;
+
+  /// 有两条以上线路时才值得显示线路切换。
+  bool get hasLines => lines.length > 1;
 
   DramaSeason? get nextSeason {
     final index = seasons.indexWhere((season) => season.drama.id == drama.id);
@@ -362,13 +371,25 @@ class DramaDetail {
 
   factory DramaDetail.fromJson(Map<String, dynamic> json) {
     final rows = json['chapters'] as List? ?? const [];
+    final rawGroups = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final map = Map<String, dynamic>.from(row as Map);
+      final line = (map['line'] as String? ?? '').trim();
+      rawGroups.putIfAbsent(line, () => []).add(map);
+    }
+    final groups = <String, List<Episode>>{
+      for (final entry in rawGroups.entries)
+        entry.key: [
+          for (var i = 0; i < entry.value.length; i++)
+            Episode(entry.value[i], i + 1),
+        ],
+    };
+    final primaryLine = groups.isEmpty ? '' : groups.keys.first;
     return DramaDetail(
       Drama.fromJson(Map<String, dynamic>.from(json['drama'] as Map)),
-      [
-        for (var i = 0; i < rows.length; i++)
-          Episode(Map<String, dynamic>.from(rows[i] as Map), i + 1),
-      ],
+      groups[primaryLine] ?? const [],
       warning: json['warning'] as String? ?? '',
+      lines: groups,
     );
   }
 }

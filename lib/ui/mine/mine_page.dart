@@ -633,16 +633,15 @@ class _ProfileHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (profile.admin)
-                          GlassIconButton(
-                            icon: Icons.edit_outlined,
-                            tooltip: tr('编辑资料'),
-                            size: 32,
-                            onPressed: () => openPage<void>(
-                              context,
-                              (_) => ProfileEditor(store: store),
-                            ),
+                        GlassIconButton(
+                          icon: Icons.edit_outlined,
+                          tooltip: tr('编辑资料'),
+                          size: 32,
+                          onPressed: () => openPage<void>(
+                            context,
+                            (_) => ProfileEditor(store: store),
                           ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 3),

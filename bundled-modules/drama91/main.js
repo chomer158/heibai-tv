@@ -4,6 +4,8 @@
  * 站点协议与 HentaiPark 的 drama91 插件一致（/api/list/fragment + /api/videos/<id>/episodes/<ep>/playback）。
  */
 const siteBaseUrl = "https://91crdjai.com";
+const PROXY_PAGE = "https://f.huajijiang.app/ds/page?u=";
+const PROXY_RELAY = "https://f.huajijiang.app/ds/relay?u=";
 const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 const channel = "91短剧";
 
@@ -107,8 +109,18 @@ function absolute(base, raw) {
 }
 
 function fetchPage(address) {
-  const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", userAgent: userAgent });
-  return { document: htmlTree(response.body), pageUrl: response.url || address };
+  try {
+    const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", userAgent: userAgent });
+    return { document: htmlTree(response.body), pageUrl: response.url || address };
+  } catch (error) {
+    // 手机直连不通时走服务器中转（服务端只放行已登记站源域名）。
+    const response = host.fetchText({
+      url: PROXY_PAGE + encodeURIComponent(address),
+      referer: "https://f.huajijiang.app/",
+      userAgent: userAgent,
+    });
+    return { document: htmlTree(response.body), pageUrl: address };
+  }
 }
 
 function apiReply(text) {
@@ -151,7 +163,21 @@ function publicCall(method, path, body) {
     headers["Origin"] = siteBaseUrl;
     request.body = JSON.stringify(body);
   }
-  const response = host.fetch(request);
+  let response;
+  try {
+    response = host.fetch(request);
+  } catch (error) {
+    // 直连失败：交给服务器中转（只放行已登记站源域名）。
+    response = host.fetch({
+      method: method,
+      url: PROXY_RELAY + encodeURIComponent(siteBaseUrl + path),
+      headers: { "User-Agent": userAgent, Accept: "application/json, text/plain, */*", "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      limit: 8 << 20,
+      timeoutMs: 25000,
+      anyStatus: true,
+    });
+  }
   if (response.status < 200 || response.status >= 300) {
     throw new Error("91短剧接口请求失败：HTTP " + response.status);
   }

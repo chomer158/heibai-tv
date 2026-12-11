@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../age_filters.dart';
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
@@ -15,6 +16,7 @@ import '../cover_blur.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
 import '../detail/detail_page.dart';
+import '../widgets/age_time_sheet.dart';
 import '../widgets/agedm_week_card.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
@@ -47,6 +49,9 @@ class ExplorePageState extends State<ExplorePage> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
   final _tabsKey = GlobalKey();
+
+  /// 分类栏里的「年份 · 季度」入口：不是真实分类，点了先弹时间面板。
+  static const _ageTimeTabId = 'agef::time';
   final _refreshKey = GlobalKey<PullRefreshState>();
   final _pages = <String, _CategoryPageState>{};
   PageController? _pager;
@@ -100,6 +105,10 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   void _selectTab(String id) {
+    if (id == _ageTimeTabId) {
+      unawaited(_pickAgeTime());
+      return;
+    }
     if (id != _explore!.tab.id) {
       _explore!.select(id);
       return;
@@ -112,6 +121,27 @@ class ExplorePageState extends State<ExplorePage> {
         duration: Motion.of(context, Motion.long),
         curve: Motion.enter,
       ),
+    );
+  }
+
+  bool _supportsAgeTime(ExploreFeed explore) {
+    final id = explore.source?.id ?? '';
+    return id == 'agedm' || id == 'agedm2';
+  }
+
+  /// 「年份 · 季度」：先选年、再选季，选完按 AGE 的 /catalog/ 地址段拉那一季。
+  Future<void> _pickAgeTime() async {
+    final explore = _explore;
+    if (explore == null) return;
+    final tabId = explore.tab.id;
+    final current = tabId.startsWith('agef:')
+        ? parseAgeFilterSlug(tabId.substring(5))
+        : const <String, String>{};
+    final picked = await showAgeTimeSheet(context, current: current);
+    if (picked == null || !mounted) return;
+    explore.applyAgeFilter(
+      buildAgeFilterSlug(picked),
+      ageTimeFilterLabel(picked),
     );
   }
 
@@ -228,6 +258,8 @@ class ExplorePageState extends State<ExplorePage> {
                 options: [
                   for (final tab in mainTabs)
                     ChoiceOption(tab.id, _tabLabel(tab)),
+                  if (_supportsAgeTime(explore))
+                    ChoiceOption(_ageTimeTabId, tr('年份·季度')),
                 ],
                 selected: onGenre
                     ? (mainTabs.isEmpty ? '' : mainTabs.first.id)

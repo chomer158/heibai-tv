@@ -268,7 +268,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       if (_scrolling) setState(() => _scrolling = false);
       if (page != _session.index &&
           page >= 0 &&
-          page < _session.detail.episodes.length) {
+          page < _session.lineEpisodes.length) {
         unawaited(_session.play(page));
         setState(_wake);
       }
@@ -435,7 +435,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           widget.store.canDownload,
       onDownload: (indexes) => unawaited(
         downloadEpisodes(context, widget.store, _session.detail, [
-          for (final index in indexes) _session.detail.episodes[index],
+          for (final index in indexes) _session.lineEpisodes[index],
         ]),
       ),
     ),
@@ -503,7 +503,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                         physics: _pinching || _session.locked
                             ? const NeverScrollableScrollPhysics()
                             : const _PagePhysics(),
-                        itemCount: _session.detail.episodes.length,
+                        itemCount: _session.lineEpisodes.length,
                         itemBuilder: _page,
                       ),
                     ),
@@ -579,7 +579,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                       children: [
                         Text(
                           tr('第 {0} 集', [
-                            session.detail.episodes[index].number,
+                            session.lineEpisodes[index].number,
                           ]),
                           style: const TextStyle(
                             color: Colors.white,
@@ -1060,7 +1060,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   Widget _episodeStrip() {
     final drama = _session.detail.drama;
-    final count = _session.detail.episodes.length;
+    final count = _session.lineEpisodes.length;
     final status = _status(drama);
     return Material(
       color: Colors.white.withValues(alpha: .14),
@@ -1200,7 +1200,7 @@ class _EpisodeSheetState extends State<EpisodeSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final episodes = _session.detail.episodes;
+    final episodes = _session.lineEpisodes;
     final all = _selected.length == episodes.length;
     return PopScope(
       canPop: !_selecting,
@@ -1263,9 +1263,16 @@ class _EpisodeSheetState extends State<EpisodeSheet> {
             child: ListenableBuilder(
               listenable: _session,
               builder: (context, _) => EpisodeGrid(
-                header: !_selecting && _session.detail.seasons.isNotEmpty
-                    ? _seasonBar(context)
-                    : null,
+                header: _selecting
+                    ? null
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_session.detail.hasLines) _lineBar(context),
+                          if (_session.detail.seasons.isNotEmpty)
+                            _seasonBar(context),
+                        ],
+                      ),
                 episodes: episodes,
                 current: _session.index,
                 selecting: _selecting,
@@ -1282,6 +1289,35 @@ class _EpisodeSheetState extends State<EpisodeSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _lineBar(BuildContext context) {
+    final lines = _session.detail.lines.keys.toList();
+    final current = _session.currentLine;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: lines.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final name = lines[index];
+            final active = current.isEmpty ? index == 0 : name == current;
+            return ChoiceChip(
+              label: Text(name),
+              selected: active,
+              showCheckmark: false,
+              onSelected: (_) => setState(() {
+                _session.selectLine(name);
+                _selected.clear();
+              }),
+            );
+          },
+        ),
       ),
     );
   }

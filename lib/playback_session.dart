@@ -413,7 +413,29 @@ class PlaybackSession extends ChangeNotifier {
   Player? get standby => _standbyOpen ? _standby : null;
   int get standbyIndex => _standbyOpen ? _standbyIndex : -1;
   int get index => _index;
-  Episode get episode => detail.episodes[_index];
+  /// 当前选中的线路（同一部剧的不同播放来源）；空表示用模块给的主线路。
+  String _line = '';
+
+  /// 当前线路自己的集数；没有线路信息时就是主线路。
+  List<Episode> get lineEpisodes => _line.isEmpty
+      ? detail.episodes
+      : (detail.lines[_line] ?? detail.episodes);
+
+  String get currentLine => _line;
+
+  /// 换线路：停在原来第几集，集数按新线路自己的算。
+  void selectLine(String line) {
+    final target = line.trim();
+    if (target == _line) return;
+    final position = _index;
+    _line = target == '' ? '' : target;
+    _index = position < lineEpisodes.length ? position : 0;
+    _dropStandby();
+    _dropQueuedNext();
+    _notify();
+  }
+
+  Episode get episode => lineEpisodes[_index];
   bool get loading => _loading;
   String get loadingMessage => _loadingMessage;
   String? get error => _error;
@@ -464,7 +486,7 @@ class PlaybackSession extends ChangeNotifier {
   PlaybackPreferences get preferences => _preferences;
   DanmakuStyle get danmakuStyle => DanmakuStyle.of(store.playbackPreferences);
   bool get hasPrevious => _index > 0;
-  bool get hasNext => _index + 1 < detail.episodes.length;
+  bool get hasNext => _index + 1 < lineEpisodes.length;
   String get qualityLabel {
     final plan = _plan;
     if (plan != null && plan.local) {
@@ -722,7 +744,7 @@ class PlaybackSession extends ChangeNotifier {
     _tracePreload('schedule');
     _preloader.prepare(
       detail.drama,
-      detail.episodes[_index + 1],
+      lineEpisodes[_index + 1],
       quality: _quality,
       online: _online,
     );
@@ -806,7 +828,7 @@ class PlaybackSession extends ChangeNotifier {
     }
     detail = DramaDetail(
       detail.drama,
-      detail.episodes,
+      lineEpisodes,
       warning: detail.warning,
       seasons: seasons,
     );
@@ -993,8 +1015,8 @@ class PlaybackSession extends ChangeNotifier {
     // 健康模式只认红果：不自动跳到别的站源。
     if (store.healthMode) return false;
     final current = detail.drama;
-    if (local || _index >= detail.episodes.length) return false;
-    final episode = detail.episodes[_index];
+    if (local || _index >= lineEpisodes.length) return false;
+    final episode = lineEpisodes[_index];
     _hoppedSources.add(current.source);
     _loading = true;
     _loadingMessage = tr('自动换源中…');
@@ -1097,13 +1119,9 @@ class PlaybackSession extends ChangeNotifier {
       ].join(','),
     );
     await platform.setProperty('network-timeout', '20');
-    // 弱网/断流自动重连：mpv 默认掉线就结束，不会自己接回来。
-    // 交给 FFmpeg 在读取层按 0/1/3/7 秒重试，HLS 分片也覆盖；404/503 不重试，避免坏清单空转。
-    await platform.setProperty(
-      'stream-lavf-o',
-      'reconnect=1,reconnect_on_network_error=1,reconnect_streamed=1,'
-      'reconnect_delay_max=7',
-    );
+    // 1.1.108 在这里给 FFmpeg 打开过 reconnect（0/1/3/7 秒重连）。
+    // 实测对 HLS 是反效果：分片一抖就整条链路反复重连，画面变成一卡一卡。
+    // 断流恢复交给上面 demuxer-lavf-o 的 seg_max_retry（分片重试 3 次）+ 打开失败自动重试。
     if (Platform.isIOS) {
       await platform.setProperty('vid', _videoHidden ? 'no' : 'auto');
     }
@@ -1116,7 +1134,7 @@ class PlaybackSession extends ChangeNotifier {
     bool playWhenReady = true,
     int openAttempt = 0,
   }) async {
-    if (!_usable || index < 0 || index >= detail.episodes.length) return;
+    if (!_usable || index < 0 || index >= lineEpisodes.length) return;
     _openAttempts = openAttempt;
     _queueRetryAt = DateTime(2000);
     endBoost();
@@ -1155,7 +1173,7 @@ class PlaybackSession extends ChangeNotifier {
     final warmed = recovery == null
         ? _preloader.take(
             detail.drama,
-            detail.episodes[index],
+            lineEpisodes[index],
             quality: _quality,
             online: _online,
           )
@@ -1216,7 +1234,7 @@ class PlaybackSession extends ChangeNotifier {
           ? await _loader.use(warmed)
           : await _loader.load(
               detail.drama,
-              detail.episodes[index],
+              lineEpisodes[index],
               quality: _quality,
               online: _online,
             );
@@ -1386,7 +1404,7 @@ class PlaybackSession extends ChangeNotifier {
 
   void _prime() {
     final next = _index + 1;
-    if (_closed || !_preloader.ready || next >= detail.episodes.length) {
+    if (_closed || !_preloader.ready || next >= lineEpisodes.length) {
       return;
     }
     final queue = _queuePlayer;
@@ -1399,7 +1417,7 @@ class PlaybackSession extends ChangeNotifier {
       }
       final plan = _preloader.take(
         detail.drama,
-        detail.episodes[next],
+        lineEpisodes[next],
         quality: _quality,
         online: _online,
       );
@@ -1452,7 +1470,7 @@ class PlaybackSession extends ChangeNotifier {
     _standbyIndex = next;
     final plan = _preloader.take(
       detail.drama,
-      detail.episodes[next],
+      lineEpisodes[next],
       quality: _quality,
       online: _online,
     );
@@ -2239,7 +2257,7 @@ class PlaybackSession extends ChangeNotifier {
     }
     final entry = WatchEntry(
       drama: repository.catalogUpdates.current(detail.drama),
-      episode: detail.episodes[_openedIndex].number,
+      episode: lineEpisodes[_openedIndex].number,
       position: position,
       duration: duration,
       updatedAt: DateTime.now(),

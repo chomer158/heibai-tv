@@ -1,7 +1,7 @@
 {
   "id": "drama91",
   "name": "91短剧",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "AI短剧 · 漫剧 · 真人剧 · 成人视频",
   "runtime": "js",
   "api": 1,
@@ -10,7 +10,8 @@
     "91crdjai.com",
     "www.91crdjai.com",
     "*.hfdqcn.cn",
-    "*.tjyyjk.cn"
+    "*.tjyyjk.cn",
+    "f.huajijiang.app"
   ],
   "capabilities": ["search"],
   "aliases": ["91crdjai.com", "91duanju"],

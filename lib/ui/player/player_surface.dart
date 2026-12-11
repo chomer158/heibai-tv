@@ -1350,7 +1350,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
   /// 把 AGE 的播放页直接嵌在播放器区域里，不跳新页面。
   void _openAgeInline() {
     final drama = widget.session.detail.drama;
-    final episodes = widget.session.detail.episodes;
+    final episodes = widget.session.lineEpisodes;
     if (episodes.isEmpty) return;
     final index = widget.session.index.clamp(0, episodes.length - 1).toInt();
     final url =
@@ -1495,7 +1495,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
                           return;
                         }
                         final drama = session.detail.drama;
-                        final episodes = session.detail.episodes;
+                        final episodes = session.lineEpisodes;
                         if (episodes.isEmpty) return;
                         final index = session.index
                             .clamp(0, episodes.length - 1)

@@ -68,12 +68,12 @@ class PlayerInputController {
       case PlayerInputAction.nextEpisode || PlayerInputAction.previousEpisode:
         final direction = action == PlayerInputAction.nextEpisode ? 1 : -1;
         final index = playback.index + direction;
-        if (index < 0 || index >= playback.detail.episodes.length) {
+        if (index < 0 || index >= playback.lineEpisodes.length) {
           onHint?.call(index < 0 ? tr('已经是第一集') : tr('已经是最后一集'));
           return;
         }
         unawaited(playback.play(index));
-        onHint?.call(tr('第 {0} 集', [playback.detail.episodes[index].number]));
+        onHint?.call(tr('第 {0} 集', [playback.lineEpisodes[index].number]));
       case PlayerInputAction.seekForward || PlayerInputAction.seekBackward:
         final seconds = action == PlayerInputAction.seekForward
             ? seekStep

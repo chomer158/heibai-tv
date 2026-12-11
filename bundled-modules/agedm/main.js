@@ -1,6 +1,15 @@
 // AGE 动漫：分类、搜索、详情（含资料卡）、分集与播放解析。
 var API = 'https://api.agedm.io/v2';
 var SITE = 'https://www.agedm.io';
+
+// AGE 的播放线路（playlists 的 key）→ 给人看的名字，和网站/盒子上的叫法一致。
+var AGE_LINE_NAMES = {
+  'ffm3u8': '非凡',
+  'bfzym3u8': '暴风',
+  'wjm3u8': '无尽',
+  'hnm3u8': '红牛',
+  'xigua': '西瓜',
+};
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36';
 
 var CATEGORIES = [
@@ -21,7 +30,7 @@ function omofunRequest(url, referer) {
       Accept: 'text/html,application/json,*/*',
       Referer: referer || OMOFUN + '/',
     },
-    timeoutMs: 20000,
+    timeoutMs: 6000,
     anyStatus: true,
     limit: 8 * 1024 * 1024,
   });
@@ -88,6 +97,22 @@ function omofunFind(title, episodeIndex) {
 
 // AGE 和 OmoFun 都没有时，再去非凡（ffzy.tv）搜同名剧。
 // 非凡的搜索接口没被 Cloudflare 挡，当季新番基本都收。
+// 非凡现在给的是分享页（/share/<id>），真地址藏在页面里的 const url = "...m3u8..."。
+function ffzyShareUrl(shareUrl) {
+  try {
+    var html = request(shareUrl, 'http://ffzy.tv/', false);
+    var m = String(html || '').match(/const\s+url\s*=\s*"([^"]+\.m3u8[^"]*)"/);
+    if (!m) return '';
+    var path = m[1].replace(/\\\//g, '/');
+    if (/^https?:\/\//.test(path)) return path;
+    var i = shareUrl.indexOf('/', 8);
+    var origin = i > 0 ? shareUrl.slice(0, i) : shareUrl;
+    return origin + (path.charAt(0) === '/' ? path : '/' + path);
+  } catch (e) {
+    return '';
+  }
+}
+
 function ffzyFind(title, episodeIndex) {
   var core = omofunCoreName(title);
   if (!core) return '';
@@ -116,11 +141,16 @@ function ffzyFind(title, episodeIndex) {
   var raw = String(best.vod_play_url || '');
   var groups = raw.split('$$$');
   for (var g = 0; g < groups.length; g++) {
-    if (groups[g].indexOf('.m3u8') < 0) continue;
     var parts = groups[g].split('#');
     var pick = parts[Math.min(episodeIndex - 1, parts.length - 1)] || '';
     var u = pick.split('$').pop();
-    if (/^https?:\/\//.test(u) && /\.m3u8/.test(u)) return u;
+    if (!/^https?:\/\//.test(u)) continue;
+    if (/\.m3u8/.test(u)) return u;
+    // 分享页：进页面把真 m3u8 抠出来
+    if (u.indexOf('/share/') >= 0) {
+      var real = ffzyShareUrl(u);
+      if (real) return real;
+    }
   }
   return '';
 }
@@ -235,6 +265,233 @@ function pickLine(playlists) {
   return best;
 }
 
+// —— 选源测速：同名的几个候选里，谁的第一片下得快就用谁 ——
+function speedJoin(base, line) {
+  if (/^https?:\/\//i.test(line)) return line;
+  var slash = base.lastIndexOf('/');
+  return slash > 8 ? base.slice(0, slash + 1) + line : line;
+}
+
+function speedSegmentOf(text, base) {
+  var lines = String(text || "").split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line || line.charAt(0) === "#") continue;
+    var abs = speedJoin(base, line);
+    if (/\.m3u8(\?|$)/i.test(abs)) return { sub: abs };
+    return { seg: abs };
+  }
+  return {};
+}
+
+function probeSpeed(candidate) {
+  try {
+    var list = host.fetch({
+      method: "GET",
+      url: candidate.url,
+      headers: { "User-Agent": UA, Referer: candidate.referer || candidate.url, Accept: "*/*" },
+      timeoutMs: 1800,
+      anyStatus: true,
+      limit: 256 * 1024,
+    });
+    if (!list || list.status !== 200) return 999999;
+    var got = speedSegmentOf(list.body, candidate.url);
+    if (got.sub) {
+      try {
+        var sub = host.fetch({
+          method: "GET",
+          url: got.sub,
+          headers: { "User-Agent": UA, Referer: candidate.url, Accept: "*/*" },
+          timeoutMs: 1800,
+          anyStatus: true,
+          limit: 256 * 1024,
+        });
+        if (sub && sub.status === 200) got = speedSegmentOf(sub.body, got.sub);
+      } catch (e) {}
+    }
+    if (!got.seg) return 999999;
+    var t0 = Date.now();
+    var part = host.fetch({
+      method: "GET",
+      url: got.seg,
+      headers: { "User-Agent": UA, Referer: candidate.url, Accept: "*/*" },
+      timeoutMs: 1500,
+      anyStatus: true,
+      limit: 96 * 1024,
+    });
+    if (!part || (part.status !== 200 && part.status !== 206)) return 999999;
+    return Date.now() - t0;
+  } catch (e) {
+    return 999999;
+  }
+}
+
+function pickFastest(candidates, cacheKey) {
+  if (candidates.length <= 1) return candidates[0];
+  if (cacheKey) {
+    try {
+      var cached = host.cacheGet("agedm:pick:" + cacheKey);
+      if (cached) {
+        var hit = JSON.parse(cached);
+        for (var c = 0; c < candidates.length; c++) {
+          if (candidates[c].url === hit.url) return candidates[c];
+        }
+      }
+    } catch (e) {}
+  }
+  var best = candidates[0];
+  var bestMs = 999999;
+  for (var i = 0; i < candidates.length; i++) {
+    var ms = probeSpeed(candidates[i]);
+    if (ms < bestMs) {
+      bestMs = ms;
+      best = candidates[i];
+    }
+  }
+  if (cacheKey) {
+    try {
+      host.cacheSet("agedm:pick:" + cacheKey, JSON.stringify({ url: best.url }), 30 * 60 * 1000);
+    } catch (e) {}
+  }
+  return best;
+}
+
+// —— 金牌动漫：AGE 的候选源之一（同一个源、带 sign 的 /api/mw-movie） ——
+var GOLD_KEY = "cb808529bae6b6be45ecfab29a4889bc";
+var GOLD_HOSTS = [
+  "https://y2s52n7.com",
+  "https://m.hkybqufgh.com",
+  "https://m.sizhengxt.com",
+  "https://m.9zhoukj.com",
+  "https://m.jiabaide.cn",
+  "https://www.hkybqufgh.com"
+];
+var GOLD_RESOLVED = "";
+
+function goldSha1Hex(bytes) {
+  var ml = bytes.length * 8;
+  var msg = bytes.slice();
+  msg.push(0x80);
+  while (msg.length % 64 !== 56) msg.push(0);
+  var hi = Math.floor(ml / 4294967296);
+  var lo = ml >>> 0;
+  msg.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+  msg.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+  var h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+  function rol(n, s) { return ((n << s) | (n >>> (32 - s))) >>> 0; }
+  for (var i = 0; i < msg.length; i += 64) {
+    var w = [];
+    for (var j = 0; j < 16; j++) {
+      w[j] = ((msg[i + j * 4] << 24) | (msg[i + j * 4 + 1] << 16) | (msg[i + j * 4 + 2] << 8) | msg[i + j * 4 + 3]) >>> 0;
+    }
+    for (var j2 = 16; j2 < 80; j2++) w[j2] = rol(w[j2 - 3] ^ w[j2 - 8] ^ w[j2 - 14] ^ w[j2 - 16], 1);
+    var a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (var k = 0; k < 80; k++) {
+      var f, kk;
+      if (k < 20) { f = (b & c) | ((~b) & d); kk = 0x5a827999; }
+      else if (k < 40) { f = b ^ c ^ d; kk = 0x6ed9eba1; }
+      else if (k < 60) { f = (b & c) | (b & d) | (c & d); kk = 0x8f1bbcdc; }
+      else { f = b ^ c ^ d; kk = 0xca62c1d6; }
+      var tmp = (rol(a, 5) + (f >>> 0) + e + kk + w[k]) >>> 0;
+      e = d; d = c; c = rol(b, 30); b = a; a = tmp;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  function hex8(n) { var s = (n >>> 0).toString(16); while (s.length < 8) s = "0" + s; return s; }
+  return hex8(h0) + hex8(h1) + hex8(h2) + hex8(h3) + hex8(h4);
+}
+
+function goldSign(rawStr) {
+  var md5hex = host.hexEncode(host.md5(host.utf8Encode(String(rawStr))));
+  var bytes = [];
+  for (var i = 0; i < md5hex.length; i++) bytes.push(md5hex.charCodeAt(i));
+  return goldSha1Hex(bytes);
+}
+
+function goldHdr(rawStr, t) {
+  return { sign: goldSign(rawStr), T: String(t), Deviceid: "Deviceid", "User-Agent": "okhttp/3.15" };
+}
+
+function goldGet(url, headers, timeout) {
+  var res = host.fetch({
+    method: "GET",
+    url: url,
+    headers: headers || {},
+    timeoutMs: timeout || 12000,
+    anyStatus: true,
+    limit: 6 * 1024 * 1024,
+  });
+  if (!res || res.status !== 200) return "";
+  return String(res.body || "");
+}
+
+function goldParse(s) {
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function goldPickHost() {
+  if (GOLD_RESOLVED) return GOLD_RESOLVED;
+  for (var i = 0; i < GOLD_HOSTS.length; i++) {
+    var h = GOLD_HOSTS[i];
+    var t = String(Date.now());
+    var body = goldGet(h + "/api/mw-movie/anonymous/home/hotSearch", goldHdr("key=" + GOLD_KEY + "&t=" + t, t), 8000);
+    if (body && body.charAt(0) === "{") { GOLD_RESOLVED = h; return h; }
+  }
+  GOLD_RESOLVED = GOLD_HOSTS[0];
+  return GOLD_RESOLVED;
+}
+
+function goldApi(path, rawStr, t) {
+  return goldGet(goldPickHost() + path, goldHdr(rawStr, t), 15000);
+}
+
+function goldCoreName(title) {
+  return String(title || "")
+    .replace(/劇場版|TV版|OVA|OAD/gi, "")
+    .replace(/第\s*[\d一二三四五六七八九十]+\s*[季期部]/g, "")
+    .replace(/part\s*[\d一二三四五六七八九十]+/gi, "")
+    .replace(/[\s·:：，,、！!？?\-—]/g, "")
+    .trim();
+}
+
+function goldFind(title, episodeIndex) {
+  var wd = String(title || "").trim();
+  if (!wd) return "";
+  var t = String(Date.now());
+  var rawStr = "keyword=" + wd + "&pageNum=1&pageSize=8&key=" + GOLD_KEY + "&t=" + t;
+  var j = goldParse(goldApi("/api/mw-movie/anonymous/video/searchByWord?keyword=" + encodeURIComponent(wd) + "&pageNum=1&pageSize=8", rawStr, t)) || {};
+  var list = (j.data && j.data.result && j.data.result.list) || [];
+  var core = goldCoreName(wd);
+  var bestId = "";
+  var bestScore = 0;
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i] || {};
+    if (Number(it.typeId1) !== 4) continue;
+    var other = goldCoreName(String(it.vodName || ""));
+    if (!other) continue;
+    var score = 0;
+    if (other === core) score = 100;
+    else if (other.indexOf(core) >= 0 || core.indexOf(other) >= 0) score = 60;
+    if (score > bestScore) { bestScore = score; bestId = String(it.vodId || ""); }
+  }
+  if (!bestId || bestScore < 60) return "";
+  var t2 = String(Date.now());
+  var d = goldParse(goldApi("/api/mw-movie/anonymous/video/detail?id=" + encodeURIComponent(bestId), "id=" + bestId + "&key=" + GOLD_KEY + "&t=" + t2, t2)) || {};
+  var eps = (d.data && d.data.episodeList) || [];
+  var ep = eps[episodeIndex - 1] || eps[0];
+  if (!ep) return "";
+  var nid = String(ep.nid || ep.id || "");
+  if (!nid) return "";
+  var t3 = String(Date.now());
+  var j3 = goldParse(goldApi("/api/mw-movie/anonymous/v2/video/episode/url?id=" + encodeURIComponent(bestId) + "&nid=" + encodeURIComponent(nid), "id=" + bestId + "&nid=" + nid + "&key=" + GOLD_KEY + "&t=" + t3, t3)) || {};
+  var urls = (j3.data && j3.data.list) || [];
+  for (var k = 0; k < urls.length; k++) {
+    var u = String((urls[k] || {}).url || "");
+    if (u.indexOf(".m3u8") >= 0) return u;
+  }
+  return "";
+}
+
 module.exports = {
   source: 'agedm',
 
@@ -283,17 +540,32 @@ module.exports = {
     var data = apiDetail(sourceId);
     var video = data.video || {};
     var playlists = video.playlists || {};
-    var line = pickLine(playlists);
-    var list = line ? playlists[line] : [];
+    var mainLine = pickLine(playlists);
+    var keys = [];
+    if (mainLine) keys.push(mainLine);
+    for (var known in AGE_LINE_NAMES) {
+      if (playlists[known] && playlists[known].length && keys.indexOf(known) < 0) keys.push(known);
+    }
+    for (var anyKey in playlists) {
+      if (playlists[anyKey] && playlists[anyKey].length && keys.indexOf(anyKey) < 0) keys.push(anyKey);
+    }
     var chapters = [];
-    for (var i = 0; i < list.length; i++) {
-      var entry = list[i] || [];
-      chapters.push({
-        id: host.chapterId(sourceId, String(i + 1)),
-        source: host.source,
-        title: String(entry[0] || (i + 1)),
-        index: i + 1,
-      });
+    var mainCount = 0;
+    for (var n = 0; n < keys.length; n++) {
+      var key = keys[n];
+      var list = playlists[key] || [];
+      var lineName = AGE_LINE_NAMES[key] || String(key);
+      if (n === 0) mainCount = list.length;
+      for (var i = 0; i < list.length; i++) {
+        var entry = list[i] || [];
+        chapters.push({
+          id: host.chapterId(sourceId, String(i + 1)),
+          source: host.source,
+          title: String(entry[0] || (i + 1)),
+          index: i + 1,
+          line: lineName,
+        });
+      }
     }
     var tags = [];
     if (video.area) tags.push(String(video.area));
@@ -301,7 +573,7 @@ module.exports = {
     if (video.year) tags.push(String(video.year));
     var drama = dramaOf(sourceId, video.name, video.cover, {
       description: video.intro || '',
-      episodes: chapters.length,
+      episodes: mainCount,
       category: [video.area, video.type, video.year].filter(Boolean).join(' · '),
       releaseStatus: video.status || '',
       tags: tags,
@@ -316,20 +588,30 @@ module.exports = {
     if (!sourceId || !(index >= 1)) throw new Error('AGE 分集信息无效');
     var data = apiDetail(sourceId);
     var playlists = (data.video && data.video.playlists) || {};
-    var line = pickLine(playlists);
+    var wantLine = String((task && task.chapter && task.chapter.line) || "");
+    var line = "";
+    if (wantLine) {
+      for (var lk in AGE_LINE_NAMES) {
+        if (AGE_LINE_NAMES[lk] === wantLine) { line = lk; break; }
+      }
+      if (!line && playlists[wantLine]) line = wantLine;
+    }
+    if (!line) line = pickLine(playlists);
     var entry = line ? (playlists[line] || [])[index - 1] : null;
     if (!entry || !entry[1]) throw new Error('AGE 播放地址缺失');
     var code = String(entry[1]);
+    var title = String((data.video && data.video.name) || "");
+    var candidates = [];
     if (/^https?:\/\//.test(code) && /\.m3u8/.test(code)) {
-      return { url: code, referer: SITE + '/' };
+      candidates.push({ url: code, referer: SITE + "/" });
     }
-    // AGE 那层云解析（yyds.wuzhoupai.com）已经解不出来了，返回的都是占位；
-    // 别每次播放都去撞它——直接拿番名去 OmoFun 找能播的 m3u8。
-    var title = String((data.video && data.video.name) || '');
-    var fallback = omofunFind(title, index);
-    if (fallback) return { url: fallback, referer: OMOFUN + '/' };
     var ffzy = ffzyFind(title, index);
-    if (ffzy) return { url: ffzy, referer: 'http://ffzy.tv/' };
-    throw new Error('这部在 OmoFun、非凡都没找到能播的片源；换一部看看');
+    if (ffzy) candidates.push({ url: ffzy, referer: "http://ffzy.tv/" });
+    var fallback = omofunFind(title, index);
+    if (fallback) candidates.push({ url: fallback, referer: OMOFUN + "/" });
+    var gold = goldFind(title, index);
+    if (gold) candidates.push({ url: gold, referer: goldPickHost() + "/" });
+    if (!candidates.length) throw new Error("这部在 OmoFun、非凡都没找到能播的片源；换一部看看");
+    return pickFastest(candidates, title + "|" + index);
   },
 };

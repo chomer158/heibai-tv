@@ -78,6 +78,7 @@ type Chapter struct {
 	ID             string          `json:"id"`
 	Source         string          `json:"source,omitempty"`
 	Title          string          `json:"title"`
+	Line           string          `json:"line,omitempty"`
 	VideoURL       string          `json:"videoUrl"`
 	CurrentEpisode json.RawMessage `json:"currentEpisode"`
 	MediaSize      int64           `json:"mediaSize"`

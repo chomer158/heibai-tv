@@ -3,6 +3,37 @@ import 'dart:io';
 
 import 'drama_social.dart';
 
+/// 广场里的一条评论。
+class PlazaComment {
+  const PlazaComment({
+    required this.id,
+    required this.name,
+    required this.text,
+    required this.at,
+    required this.mine,
+    this.likes = 0,
+    this.liked = false,
+  });
+
+  final String id;
+  final String name;
+  final String text;
+  final int at;
+  final bool mine;
+  final int likes;
+  final bool liked;
+
+  factory PlazaComment.fromJson(Map<String, dynamic> json) => PlazaComment(
+    id: (json['id'] ?? '').toString(),
+    name: (json['name'] ?? '').toString(),
+    text: (json['text'] ?? '').toString(),
+    at: (json['at'] as num?)?.toInt() ?? 0,
+    mine: json['mine'] == true,
+    likes: (json['likes'] as num?)?.toInt() ?? 0,
+    liked: json['liked'] == true,
+  );
+}
+
 /// 广场里的一条分享。
 class PlazaPost {
   const PlazaPost({
@@ -18,6 +49,7 @@ class PlazaPost {
     required this.liked,
     required this.mine,
     this.shares = 1,
+    this.comments = 0,
   });
 
   final String id;
@@ -32,6 +64,27 @@ class PlazaPost {
   final bool liked;
   final bool mine;
   final int shares;
+  final int comments;
+
+  PlazaPost copyWith({
+    int? likes,
+    bool? liked,
+    int? comments,
+  }) => PlazaPost(
+    id: id,
+    dramaId: dramaId,
+    title: title,
+    cover: cover,
+    source: source,
+    note: note,
+    name: name,
+    at: at,
+    likes: likes ?? this.likes,
+    liked: liked ?? this.liked,
+    mine: mine,
+    shares: shares,
+    comments: comments ?? this.comments,
+  );
 
   factory PlazaPost.fromJson(Map<String, dynamic> json) => PlazaPost(
     id: (json['id'] ?? '').toString(),
@@ -46,6 +99,7 @@ class PlazaPost {
     liked: json['liked'] == true,
     mine: json['mine'] == true,
     shares: (json['shares'] as num?)?.toInt() ?? 1,
+    comments: (json['comments'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -154,5 +208,115 @@ class DramaPlaza {
     final error = data['error'];
     if (error is String && error.isNotEmpty) return error;
     return '没删掉，再试一次';
+  }
+
+  // ---------------- 评论 ----------------
+
+  /// 列出某条剧的评论；null 表示没连上。
+  static Future<List<PlazaComment>?> comments(String dramaId) async {
+    final data = await _call(
+      '/feed/comments?dramaId=${Uri.encodeQueryComponent(dramaId)}',
+    );
+    final items = data?['items'];
+    if (items is! List) return null;
+    return items
+        .whereType<Map>()
+        .map((e) => PlazaComment.fromJson(e.cast<String, dynamic>()))
+        .toList(growable: false);
+  }
+
+  /// 发一条评论；返回 (错误原因, 新评论)，错误为空表示成功。
+  static Future<({String? error, PlazaComment? comment})> postComment({
+    required String dramaId,
+    required String text,
+    required String name,
+  }) async {
+    final data = await _call(
+      '/feed/comments',
+      method: 'POST',
+      body: <String, dynamic>{
+        'dramaId': dramaId,
+        'text': text,
+        'name': name,
+      },
+    );
+    if (data == null) return (error: '没连上服务器，过会儿再试', comment: null);
+    if (data['ok'] == true) {
+      final item = data['item'];
+      if (item is Map) {
+        return (
+          error: null,
+          comment: PlazaComment.fromJson(item.cast<String, dynamic>()),
+        );
+      }
+      return (error: null, comment: null);
+    }
+    final error = data['error'];
+    return (
+      error: error is String && error.isNotEmpty ? error : '没发出去，再试一次',
+      comment: null,
+    );
+  }
+
+  static Future<String?> deleteComment(String dramaId, String id) async {
+    final data = await _call(
+      '/feed/comment-delete',
+      method: 'POST',
+      body: <String, dynamic>{'dramaId': dramaId, 'id': id},
+    );
+    if (data == null) return '没连上服务器，过会儿再试';
+    if (data['ok'] == true) return null;
+    final error = data['error'];
+    return error is String && error.isNotEmpty ? error : '没删掉';
+  }
+
+  /// 给评论点赞/取消；返回最新状态。
+  static Future<({int likes, bool liked})?> toggleCommentLike(String id) async {
+    final data = await _call(
+      '/feed/comment-like',
+      method: 'POST',
+      body: <String, dynamic>{'id': id},
+    );
+    if (data == null) return null;
+    return (
+      likes: (data['likes'] as num?)?.toInt() ?? 0,
+      liked: data['liked'] == true,
+    );
+  }
+
+  // ---------------- 隐藏 / 不喜欢 / 举报 ----------------
+
+  static Future<String?> setHidden(String dramaId, bool value) async {
+    final data = await _call(
+      '/feed/hide',
+      method: 'POST',
+      body: <String, dynamic>{'dramaId': dramaId, 'value': value},
+    );
+    if (data == null) return '没连上服务器，过会儿再试';
+    if (data['ok'] == true) return null;
+    return '没设置上，再试一次';
+  }
+
+  static Future<String?> setDisliked(String dramaId, bool value) async {
+    final data = await _call(
+      '/feed/dislike',
+      method: 'POST',
+      body: <String, dynamic>{'dramaId': dramaId, 'value': value},
+    );
+    if (data == null) return '没连上服务器，过会儿再试';
+    if (data['ok'] == true) return null;
+    return '没设置上，再试一次';
+  }
+
+  static Future<String?> report(String dramaId, String reason) async {
+    final data = await _call(
+      '/feed/report',
+      method: 'POST',
+      body: <String, dynamic>{'dramaId': dramaId, 'reason': reason},
+    );
+    if (data == null) return '没连上服务器，过会儿再试';
+    if (data['ok'] == true) return null;
+    final error = data['error'];
+    return error is String && error.isNotEmpty ? error : '没举报上';
   }
 }
