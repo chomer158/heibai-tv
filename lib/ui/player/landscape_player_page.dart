@@ -425,7 +425,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
   void _download() {
     final detail = _session.detail;
     final episodes = [
-      for (final index in _selected.toList()..sort()) lineEpisodes[index],
+      for (final index in _selected.toList()..sort()) _session.lineEpisodes[index],
     ];
     _select(false);
     unawaited(downloadEpisodes(context, widget.store, detail, episodes));

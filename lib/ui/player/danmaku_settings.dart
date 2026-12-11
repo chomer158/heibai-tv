@@ -194,7 +194,7 @@ class DanmakuSettings extends StatelessWidget {
       dramaId: story.id,
       episode: '${ep.number}',
       text: text,
-      timeMs: live.position.inMilliseconds,
+      timeMs: live.player.state.position.inMilliseconds,
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
