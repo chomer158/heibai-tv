@@ -165,6 +165,7 @@ function searchWord(wd, page) {
 }
 
 var RANK = { '蓝光': 5, '超清': 4, '高清': 3, '标清': 2, '流畅': 1 };
+var QUALITY = { '蓝光': 1080, '超清': 1080, '高清': 720, '标清': 480, '流畅': 360 };
 
 module.exports = {
   validCategory: function (category) {
@@ -241,17 +242,29 @@ module.exports = {
       '&nid=' + encodeURIComponent(nid), raw, t2);
     var j = parse(body) || {};
     var list = (j.data && j.data.list) || [];
-    var best = null;
-    var bestRank = -1;
+    var gears = [];
+    var seen = {};
     for (var i = 0; i < list.length; i++) {
       var g = list[i] || {};
       var u = String(g.url || '');
       if (!u || u.indexOf('.m3u8') < 0) continue;
+      if (seen[u]) continue;
+      seen[u] = true;
       var name = clean(g.resolutionName || g.name || '');
-      var r = RANK[name] || 0;
-      if (r > bestRank) { bestRank = r; best = u; }
+      gears.push({
+        url: u,
+        referer: pickHost() + '/',
+        quality: QUALITY[name] || 0,
+        rank: RANK[name] || 0,
+      });
     }
-    if (!best) throw new Error('金牌没给可播的 m3u8');
-    return { url: best, referer: pickHost() + '/' };
+    if (!gears.length) throw new Error('金牌没给可播的 m3u8');
+    gears.sort(function (a, b) { return b.rank - a.rank; });
+    var main = gears[0];
+    var variants = [];
+    for (var k = 1; k < gears.length; k++) {
+      variants.push({ url: gears[k].url, referer: gears[k].referer, quality: gears[k].quality });
+    }
+    return { url: main.url, referer: main.referer, quality: main.quality, variants: variants };
   },
 };
