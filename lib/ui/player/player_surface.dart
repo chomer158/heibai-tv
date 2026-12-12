@@ -1829,8 +1829,9 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     });
   }
 
-  /// AGE 的地址是网页里现解的，手机上抓不出来时直接进内置网页播放器，
-  /// 少点一次按钮；一个会话只自动开一次，关了就不再弹。
+  /// AGE 的地址是网页里现解的。手机播放入口不走 PlayerSurface，所以取址
+  /// 就放在这个失败页里做：先悄悄起一个网页试着取地址，取到就用原生播放，
+  /// 取不到才把网页播放器铺开。一个会话只自动试一次。
   @override
   void initState() {
     super.initState();
@@ -1841,8 +1842,140 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     session.ageWebAutoOpened = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _web != null) return;
-      _openAgeInline();
+      _startAgeProbe();
     });
+  }
+
+  WebViewController? _probeCtl;
+  OverlayEntry? _probeEntry;
+  Timer? _probeLoop;
+  Timer? _probeBudget;
+  bool _probeFinished = false;
+
+  void _injectProbeHook(WebViewController c) {
+    c.runJavaScript(_sharedAgeHookJs).catchError((_) => '');
+    c.runJavaScript(_ageIframeProbeJs).catchError((_) => '');
+  }
+
+  void _stopProbe() {
+    _probeLoop?.cancel();
+    _probeLoop = null;
+    _probeBudget?.cancel();
+    _probeBudget = null;
+    _probeEntry?.remove();
+    _probeEntry = null;
+    _probeCtl = null;
+  }
+
+  void _startAgeProbe() {
+    final drama = widget.session.detail.drama;
+    final episodes = widget.session.lineEpisodes;
+    if (episodes.isEmpty) {
+      _openAgeInline();
+      return;
+    }
+    final index = widget.session.index.clamp(0, episodes.length - 1).toInt();
+    final url =
+        'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
+    var jumped = false;
+    late final WebViewController ctl;
+    void finish(String? value) {
+      if (_probeFinished) return;
+      _probeFinished = true;
+      _stopProbe();
+      if (!mounted) return;
+      if (value != null && value.isNotEmpty) {
+        DiaryService.add('[AGE] 取到地址，改用原生播放');
+        widget.session.playFromWeb(value);
+      } else {
+        DiaryService.add('[AGE] 没取到地址，开网页播放器');
+        _openAgeInline();
+      }
+    }
+
+    Future<void> jump(String src) async {
+      if (jumped || _probeFinished) return;
+      final uri = Uri.tryParse(src.trim());
+      if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return;
+      if (uri.host.endsWith('agedm.io')) return;
+      jumped = true;
+      DiaryService.add('[AGE] 读到播放器 iframe：${uri.host}');
+      await ctl.loadRequest(
+        uri,
+        headers: const {'Referer': 'https://www.agedm.io/'},
+      );
+    }
+
+    ctl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.transparent)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      )
+      ..addJavaScriptChannel(
+        'AgeMedia',
+        onMessageReceived: (msg) => finish(msg.message.trim()),
+      )
+      ..addJavaScriptChannel(
+        'AgeSrc',
+        onMessageReceived: (msg) => jump(msg.message),
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: guardNavigation,
+          onPageStarted: (_) => _injectProbeHook(ctl),
+          onPageFinished: (_) => _injectProbeHook(ctl),
+        ),
+      )
+      ..loadRequest(Uri.parse(url));
+    _probeCtl = ctl;
+    try {
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final entry = OverlayEntry(
+        builder: (_) => Positioned(
+          left: 0,
+          top: 0,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: .01,
+              child: SizedBox(
+                width: 3,
+                height: 3,
+                child: WebViewWidget(controller: ctl),
+              ),
+            ),
+          ),
+        ),
+      );
+      _probeEntry = entry;
+      overlay.insert(entry);
+      DiaryService.add('[AGE] 探测网页已挂上');
+    } catch (error) {
+      DiaryService.add('[AGE] 探测网页挂不上 $error');
+      _stopProbe();
+      _openAgeInline();
+      return;
+    }
+    _probeLoop = Timer.periodic(const Duration(milliseconds: 700), (t) async {
+      if (_probeFinished) {
+        t.cancel();
+        return;
+      }
+      _injectProbeHook(ctl);
+      try {
+        final raw = await ctl.runJavaScriptReturningResult(_ageUrlProbeJs);
+        final text = raw.toString().replaceAll('"', '').trim();
+        if (text.startsWith('http') && text.contains('.m3u8')) finish(text);
+      } catch (_) {}
+    });
+    _probeBudget = Timer(const Duration(seconds: 20), () => finish(null));
+  }
+
+  @override
+  void dispose() {
+    _stopProbe();
+    super.dispose();
   }
 
   void _openAgeInline() {
