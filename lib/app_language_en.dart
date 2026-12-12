@@ -318,6 +318,8 @@ const englishTexts = <String, String>{
   '账号登录': 'Account sign-in',
   '搜索联想': 'Search suggestions',
   '弹幕': 'Danmaku',
+  '说个弹幕…': 'Say something…',
+  '弹幕发出去了': 'Danmaku sent',
   '设备注册': 'Device registration',
   '榜单': 'Rankings',
   '分季': 'Seasons',

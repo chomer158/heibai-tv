@@ -89,6 +89,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   double _pinchBase = 1;
   double _zoom = 1;
   bool _snapping = false;
+  final _danmakuInput = TextEditingController();
+  final _danmakuFocus = FocusNode();
 
   PlaybackSession get _session => widget.handle.session;
 
@@ -97,6 +99,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _session.addListener(_changed);
+    _danmakuFocus.addListener(_onDanmakuFocus);
     _bind();
     _wake();
   }
@@ -111,6 +114,9 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     _hintTimer?.cancel();
     _seekTimer?.cancel();
     _idleTimer?.cancel();
+    _danmakuFocus.removeListener(_onDanmakuFocus);
+    _danmakuFocus.dispose();
+    _danmakuInput.dispose();
     if (_immersive) {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(
@@ -168,11 +174,19 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     });
   }
 
+  /// 输入弹幕时别让控制条自己隐藏，否则输入框跟着淡出、键盘也断了。
+  void _onDanmakuFocus() {
+    if (!mounted) return;
+    if (_danmakuFocus.hasFocus) _wake();
+    setState(() {});
+  }
+
   bool get _chromeShown =>
       !_session.locked &&
       (!_session.store.playbackPreferences.autoHideControls ||
           !_idle ||
           _dragging ||
+          _danmakuFocus.hasFocus ||
           _session.paused ||
           _session.error != null ||
           _session.loading && !_quietSwitch);
@@ -746,6 +760,15 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           height: 32,
           child: _chrome(_progress(context)),
         ),
+        if (_session.danmakuSupported && !_session.audio)
+          Positioned(
+            key: const ValueKey('danmaku-input'),
+            left: left + 16,
+            right: right + 16,
+            bottom: bottom + 96,
+            height: 34,
+            child: _chrome(_danmakuBar(context)),
+          ),
         Positioned(
           key: const ValueKey('episodes'),
           left: left + 16,
@@ -893,6 +916,54 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
             ),
           ),
       ],
+    );
+  }
+
+  Widget _danmakuBar(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TextField(
+      controller: _danmakuInput,
+      focusNode: _danmakuFocus,
+      style: const TextStyle(fontSize: 13, color: Colors.white),
+      textInputAction: TextInputAction.send,
+      onSubmitted: (value) {
+        final text = value.trim();
+        if (text.isEmpty) return;
+        _danmakuInput.clear();
+        unawaited(_sendDanmaku(text));
+      },
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: tr('说个弹幕…'),
+        hintStyle: TextStyle(
+          fontSize: 13,
+          color: Colors.white.withValues(alpha: .6),
+        ),
+        prefixIcon: Icon(
+          Icons.subtitles_rounded,
+          size: 18,
+          color: colors.primaryFixedDim,
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 34),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: .14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 8,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(17),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendDanmaku(String text) async {
+    final error = await _session.sendDanmaku(text);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? tr('弹幕发出去了'))),
     );
   }
 
