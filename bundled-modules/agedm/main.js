@@ -22,18 +22,23 @@ var CATEGORIES = [
 var OMOFUN = 'https://omofun.in';
 
 function omofunRequest(url, referer) {
-  var response = host.fetch({
-    method: 'GET',
-    url: url,
-    headers: {
-      'User-Agent': UA,
-      Accept: 'text/html,application/json,*/*',
-      Referer: referer || OMOFUN + '/',
-    },
-    timeoutMs: 6000,
-    anyStatus: true,
-    limit: 8 * 1024 * 1024,
-  });
+  var response;
+  try {
+    response = host.fetch({
+      method: 'GET',
+      url: url,
+      headers: {
+        'User-Agent': UA,
+        Accept: 'text/html,application/json,*/*',
+        Referer: referer || OMOFUN + '/',
+      },
+      timeoutMs: 6000,
+      anyStatus: true,
+      limit: 8 * 1024 * 1024,
+    });
+  } catch (e) {
+    return '';
+  }
   if (response.status !== 200) return '';
   return String(response.body || '');
 }
@@ -423,6 +428,7 @@ var GOLD_HOSTS = [
   "https://www.hkybqufgh.com"
 ];
 var GOLD_RESOLVED = "";
+var GOLD_DOWN = false;
 
 function goldSha1Hex(bytes) {
   var ml = bytes.length * 8;
@@ -469,14 +475,19 @@ function goldHdr(rawStr, t) {
 }
 
 function goldGet(url, headers, timeout) {
-  var res = host.fetch({
-    method: "GET",
-    url: url,
-    headers: headers || {},
-    timeoutMs: timeout || 12000,
-    anyStatus: true,
-    limit: 6 * 1024 * 1024,
-  });
+  var res;
+  try {
+    res = host.fetch({
+      method: "GET",
+      url: url,
+      headers: headers || {},
+      timeoutMs: timeout || 8000,
+      anyStatus: true,
+      limit: 6 * 1024 * 1024,
+    });
+  } catch (e) {
+    return "";
+  }
   if (!res || res.status !== 200) return "";
   return String(res.body || "");
 }
@@ -487,18 +498,24 @@ function goldParse(s) {
 
 function goldPickHost() {
   if (GOLD_RESOLVED) return GOLD_RESOLVED;
+  if (GOLD_DOWN) return "";
+  // 金牌的镜像国内经常连不上：一轮最多探 6 秒，全挂就当场放弃，别拖住整条取址。
+  var deadline = Date.now() + 6000;
   for (var i = 0; i < GOLD_HOSTS.length; i++) {
+    if (Date.now() > deadline) break;
     var h = GOLD_HOSTS[i];
     var t = String(Date.now());
-    var body = goldGet(h + "/api/mw-movie/anonymous/home/hotSearch", goldHdr("key=" + GOLD_KEY + "&t=" + t, t), 8000);
+    var body = goldGet(h + "/api/mw-movie/anonymous/home/hotSearch", goldHdr("key=" + GOLD_KEY + "&t=" + t, t), 3000);
     if (body && body.charAt(0) === "{") { GOLD_RESOLVED = h; return h; }
   }
-  GOLD_RESOLVED = GOLD_HOSTS[0];
-  return GOLD_RESOLVED;
+  GOLD_DOWN = true;
+  return "";
 }
 
 function goldApi(path, rawStr, t) {
-  return goldGet(goldPickHost() + path, goldHdr(rawStr, t), 15000);
+  var goldHost = goldPickHost();
+  if (!goldHost) return "";
+  return goldGet(goldHost + path, goldHdr(rawStr, t), 8000);
 }
 
 function goldCoreName(title) {
@@ -660,7 +677,8 @@ module.exports = {
     var code = String(entry[1]);
     var title = String((data.video && data.video.name) || "");
     // 优先金牌：拿到就用，不参与测速。
-    var gold = goldFind(title, index);
+    var gold = "";
+    try { gold = goldFind(title, index); } catch (e) { gold = ""; }
     if (gold) return { url: gold, referer: goldPickHost() + "/" };
     var candidates = [];
     if (/^https?:\/\//.test(code) && /\.m3u8/.test(code)) {
@@ -670,9 +688,10 @@ module.exports = {
     if (ffzy) candidates.push({ url: ffzy, referer: "http://ffzy.tv/" });
     var zy = zyFind(title, index);
     if (zy) candidates.push({ url: zy, referer: "https://360zyzz.com/" });
-    var fallback = omofunFind(title, index);
+    var fallback = "";
+    try { fallback = omofunFind(title, index); } catch (e) { fallback = ""; }
     if (fallback) candidates.push({ url: fallback, referer: OMOFUN + "/" });
     if (!candidates.length) throw new Error("这部在 AGE、非凡、OmoFun、金牌都没找到能播的片源；换一部看看");
-    return pickFastest(candidates, title + "|" + index);
+    try { return pickFastest(candidates, title + "|" + index); } catch (e) { return candidates[0]; }
   },
 };

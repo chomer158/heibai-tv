@@ -53,45 +53,53 @@ const _ageIframeProbeJs = r'''
 
 const _sharedAgeHookJs = r'''
 (function(){
-  if (window.__ageHooked) return;
-  window.__ageHooked = true;
-  function report(u){
+  try {
+    if (!window.__ageReport) {
+      window.__ageReport = function(u){
+        try {
+          if (!u || typeof u !== 'string') return;
+          if (u.indexOf('.m3u8') < 0) return;
+          if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
+        } catch(e) {}
+      };
+    }
+    var report = window.__ageReport;
+    if (!window.__ageHooked) {
+      window.__ageHooked = true;
+      try {
+        var of = window.fetch;
+        if (of) window.fetch = function(input, init){
+          try { report(typeof input === 'string' ? input : (input && input.url)); } catch(e) {}
+          return of.apply(this, arguments);
+        };
+      } catch(e) {}
+      try {
+        var xo = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(m, u){
+          try { report(u); } catch(e) {}
+          return xo.apply(this, arguments);
+        };
+      } catch(e) {}
+      try {
+        var d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+        if (d && d.set) {
+          Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+            configurable: true,
+            get: d.get,
+            set: function(v){ try { report(String(v)); } catch(e) {} return d.set.call(this, v); }
+          });
+        }
+      } catch(e) {}
+    }
+    // hls.js 是后加载的：每次都补一次补丁，别只钩第一次。
     try {
-      if (!u || typeof u !== 'string') return;
-      if (u.indexOf('.m3u8') < 0) return;
-      if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
+      var LS = window.Hls;
+      if (LS && LS.prototype && LS.prototype.loadSource && !LS.prototype.__agePatched) {
+        var ol = LS.prototype.loadSource;
+        LS.prototype.loadSource = function(u){ try { report(String(u)); } catch(e) {} return ol.apply(this, arguments); };
+        LS.prototype.__agePatched = true;
+      }
     } catch(e) {}
-  }
-  try {
-    var of = window.fetch;
-    if (of) window.fetch = function(input, init){
-      try { report(typeof input === 'string' ? input : (input && input.url)); } catch(e) {}
-      return of.apply(this, arguments);
-    };
-  } catch(e) {}
-  try {
-    var xo = XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open = function(m, u){
-      try { report(u); } catch(e) {}
-      return xo.apply(this, arguments);
-    };
-  } catch(e) {}
-  try {
-    var d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
-    if (d && d.set) {
-      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
-        configurable: true,
-        get: d.get,
-        set: function(v){ try { report(String(v)); } catch(e) {} return d.set.call(this, v); }
-      });
-    }
-  } catch(e) {}
-  try {
-    var LS = window.Hls;
-    if (LS && LS.prototype && LS.prototype.loadSource) {
-      var ol = LS.prototype.loadSource;
-      LS.prototype.loadSource = function(u){ try { report(String(u)); } catch(e) {} return ol.apply(this, arguments); };
-    }
   } catch(e) {}
 })();
 ''';
@@ -201,21 +209,25 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     // 看不到里面的 m3u8。所以先读出 iframe 地址，再带着 agedm 的 Referer 单独
     // 打开它——那一步它自己是顶层页面，hook 才抓得到。
     var jumped = false;
+    Timer? escalate;
     Future<void> openPlayerFrame(String src) async {
       if (jumped || done.isCompleted) return;
       final uri = Uri.tryParse(src.trim());
       if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return;
       if (uri.host.endsWith('agedm.io')) return;
       jumped = true;
-      // 云解析页只认 agedm 的 Referer：先在 Dart 里带着它把网页取回来，
-      // 再整页交给 WebView（base URL 设成它自己的源，页面里的脚本照常跑）。
-      final html = await _fetchAgePlayerHtml(uri.toString());
-      if (done.isCompleted) return;
-      if (html != null && html.contains('khd_play')) {
-        await ctl.loadHtmlString(html, baseUrl: '${uri.origin}/');
-        return;
-      }
+      // 云解析页只认 agedm 的 Referer。先照最接近浏览器的路子直接开（会跟着 302
+      // 走到真正的播放器域名上）。
       await ctl.loadRequest(uri, headers: const {'Referer': 'https://www.agedm.io/'});
+      // 万一 WebView 把这个头吞了、落成一张空白页：再用 Dart 把页面取回来，
+      // 整页塞进去，base URL 用重定向后的真实域名。
+      escalate = Timer(const Duration(seconds: 6), () async {
+        if (done.isCompleted) return;
+        final page = await _fetchAgePlayerPage(uri.toString());
+        if (page == null || done.isCompleted) return;
+        if (!page.html.contains('khd_play')) return;
+        await ctl.loadHtmlString(page.html, baseUrl: page.baseUrl);
+      });
     }
 
     ctl = WebViewController()
@@ -277,6 +289,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     });
     return done.future.whenComplete(() {
       loop.cancel();
+      escalate?.cancel();
       _autoWebEntry?.remove();
       _autoWebEntry = null;
       _autoWebCtl = null;
@@ -284,9 +297,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     });
   }
 
-  /// 取 AGE 云解析页的 HTML。这个页面只认 agedm 的 Referer，WebView 直接开
-  /// 会被弹去 about:blank，所以先在 Dart 里带着 Referer 取回来。
-  Future<String?> _fetchAgePlayerHtml(String url) async {
+  /// 取 AGE 云解析页的 HTML（带回重定向之后的真实域名）。这个页面只认
+  /// agedm 的 Referer，WebView 直接开会被弹去 about:blank。
+  Future<({String html, String baseUrl})?> _fetchAgePlayerPage(String url) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12);
     try {
@@ -299,7 +312,12 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       );
       final response = await request.close();
       if (response.statusCode != 200) return null;
-      return await response.transform(utf8.decoder).join();
+      final html = await response.transform(utf8.decoder).join();
+      var base = Uri.parse(url);
+      for (final redirect in response.redirects) {
+        base = base.resolveUri(Uri.parse(redirect.location));
+      }
+      return (html: html, baseUrl: '${base.origin}/');
     } catch (_) {
       return null;
     } finally {
