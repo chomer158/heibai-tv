@@ -33,6 +33,16 @@ import 'player_video.dart';
 import 'swipe_controls.dart';
 import 'web_player_page.dart';
 
+/// 只认真正的播放地址：链接里 .m3u8 后面必须直接是 ? 或结尾，且不能是 AGE
+/// 云解析页自己的域名（m3u8.wuzhoupai.com 之前被误当成播放地址）。
+bool _isStreamUrl(String url) {
+  final text = url.trim();
+  final uri = Uri.tryParse(text);
+  if (uri == null || uri.host.isEmpty) return false;
+  if (uri.host.endsWith('wuzhoupai.com')) return false;
+  return RegExp(r'\.m3u8(\?|$)').hasMatch(text);
+}
+
 const _ageIframeProbeJs = r'''
 (function(){
   try {
@@ -57,9 +67,9 @@ const _ageUrlProbeJs = r'''
   try {
     var u = '';
     try { u = (window.PlayConfig && window.PlayConfig.Url) || window.Vurl || ''; } catch (e) {}
-    if (typeof u === 'string' && u.indexOf('.m3u8') >= 0) return u;
+    if (typeof u === 'string' && /\.m3u8(\?|$)/i.test(u)) return u;
     var v = document.querySelector('video');
-    if (v && v.src && v.src.indexOf('.m3u8') >= 0) return v.src;
+    if (v && v.src && /\.m3u8(\?|$)/i.test(v.src)) return v.src;
   } catch (e) {}
   return '';
 })();
@@ -73,7 +83,7 @@ const _sharedAgeHookJs = r'''
       window.__ageReport = function(u){
         try {
           if (!u || typeof u !== 'string') return;
-          if (u.indexOf('.m3u8') < 0) return;
+          if (!/\.m3u8(\?|$)/i.test(u)) return;
           if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
         } catch(e) {}
       };
@@ -358,7 +368,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     try {
       final raw = await c.runJavaScriptReturningResult(_ageUrlProbeJs);
       final text = raw.toString().replaceAll('"', '').trim();
-      if (text.startsWith('http') && text.contains('.m3u8')) return text;
+      if (text.startsWith('http') && _isStreamUrl(text)) return text;
     } catch (_) {}
     return null;
   }
@@ -1740,7 +1750,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
   function report(u){
     try {
       if (!u || typeof u !== 'string') return;
-      if (u.indexOf('.m3u8') < 0) return;
+      if (!/\.m3u8(\?|$)/i.test(u)) return;
       if (window.AgeMedia && window.AgeMedia.postMessage) window.AgeMedia.postMessage(u);
     } catch(e) {}
   }
@@ -1979,7 +1989,7 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       try {
         final raw = await ctl.runJavaScriptReturningResult(_ageUrlProbeJs);
         final text = raw.toString().replaceAll('"', '').trim();
-        if (text.startsWith('http') && text.contains('.m3u8')) finish(text);
+        if (text.startsWith('http') && _isStreamUrl(text)) finish(text);
       } catch (_) {}
     });
     _probeBudget = Timer(const Duration(seconds: 35), () => finish(null));
