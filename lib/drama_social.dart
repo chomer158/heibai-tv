@@ -146,6 +146,41 @@ class DramaSocial {
     return (count: count, liked: data['liked'] == true);
   }
 
+  /// 评分：读平均分、人数、我给的星（2026-12-13 起服务端统计）。
+  static Future<({double avg, int count, int mine})?> ratingState(
+    String source,
+    String id,
+  ) async {
+    final data = await _call(
+      '/rating?source=${Uri.encodeComponent(source)}&id=${Uri.encodeComponent(id)}',
+    );
+    if (data == null) return null;
+    return (
+      avg: (data['avg'] as num?)?.toDouble() ?? 0,
+      count: (data['count'] as num?)?.toInt() ?? 0,
+      mine: (data['mine'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// 提交评分；score 传 0 表示取消。
+  static Future<({double avg, int count, int mine})?> rate(
+    String source,
+    String id,
+    int score,
+  ) async {
+    final data = await _call(
+      '/rating',
+      method: 'POST',
+      body: <String, dynamic>{'source': source, 'id': id, 'score': score},
+    );
+    if (data == null) return null;
+    return (
+      avg: (data['avg'] as num?)?.toDouble() ?? 0,
+      count: (data['count'] as num?)?.toInt() ?? 0,
+      mine: (data['mine'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   static Future<List<Map<String, dynamic>>> comments(String dramaId) async {
     final data = await _call('/${Uri.encodeComponent(dramaId)}/comments');
     final items = data?['items'];

@@ -9,6 +9,7 @@ import '../../app_language.dart';
 import '../../drama_details.dart';
 import '../../local_profiles.dart';
 import '../../local_store.dart';
+import '../../drama_social.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../collections/collections_page.dart';
@@ -1347,45 +1348,11 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _rating(BuildContext context, dynamic m, Drama drama) {
-    final colors = Theme.of(context).colorScheme;
-    final value = widget.store.ratingOf(drama.source, drama.id);
-    return Row(
-      children: [
-        Text(
-          tr('我的评分'),
-          style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(width: 8),
-        for (var i = 1; i <= 5; i++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              final next = i == value ? 0 : i;
-              await widget.store.setRating(drama.source, drama.id, next);
-              if (mounted) setState(() {});
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-              child: Icon(
-                i <= value ? Icons.star_rounded : Icons.star_border_rounded,
-                size: 23,
-                color: i <= value
-                    ? const Color(0xFFFFC24B)
-                    : colors.outline.withValues(alpha: 0.7),
-              ),
-            ),
-          ),
-        if (value > 0) ...[
-          const SizedBox(width: 4),
-          Text(
-            '$value.0',
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget _rating(BuildContext context, dynamic m, Drama drama) => _RatingBar(
+        store: widget.store,
+        source: drama.source,
+        id: drama.id,
+      );
 
   Widget _episodeHeader(DramaDetails details, _Metrics m) => Row(
     children: [
@@ -2141,6 +2108,110 @@ class _OtherFollowsDialogState extends State<_OtherFollowsDialog> {
             child: Text(tr('完成')),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// 评分条：本机记「我的评分」，同时把分数发给服务端，下面显示全站平均分和人数。
+class _RatingBar extends StatefulWidget {
+  const _RatingBar({
+    required this.store,
+    required this.source,
+    required this.id,
+  });
+
+  final LocalStore store;
+  final String source;
+  final String id;
+
+  @override
+  State<_RatingBar> createState() => _RatingBarState();
+}
+
+class _RatingBarState extends State<_RatingBar> {
+  int _value = 0;
+  double _avg = 0;
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.store.ratingOf(widget.source, widget.id);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final r = await DramaSocial.ratingState(widget.source, widget.id);
+    if (!mounted || r == null) return;
+    setState(() {
+      _avg = r.avg;
+      _count = r.count;
+    });
+  }
+
+  Future<void> _tap(int i) async {
+    final next = i == _value ? 0 : i;
+    await widget.store.setRating(widget.source, widget.id, next);
+    if (mounted) setState(() => _value = next);
+    final r = await DramaSocial.rate(widget.source, widget.id, next);
+    if (!mounted || r == null) return;
+    setState(() {
+      _avg = r.avg;
+      _count = r.count;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Text(
+              tr('我的评分'),
+              style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(width: 8),
+            for (var i = 1; i <= 5; i++)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _tap(i),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  child: Icon(
+                    i <= _value
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    size: 23,
+                    color: i <= _value
+                        ? const Color(0xFFFFC24B)
+                        : colors.outline.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+            if (_value > 0) ...[
+              const SizedBox(width: 4),
+              Text(
+                '$_value.0',
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ],
+          ],
+        ),
+        if (_count > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              tr('平均 {0} 分 · {1} 人评',
+                  [_avg.toStringAsFixed(1), _count.toString()]),
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+          ),
       ],
     );
   }

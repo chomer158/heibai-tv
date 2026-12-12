@@ -348,6 +348,8 @@ const englishTexts = <String, String>{
   '下载选集': 'Download episodes',
   '共 {0} 集': '{0} episodes',
   '评分 {0}': 'Rating {0}',
+  '我的评分': 'My rating',
+  '平均 {0} 分 · {1} 人评': 'Average {0} · {1} ratings',
   'VIP 状态待补齐': 'VIP status pending',
   'VIP 内容': 'VIP content',
   '免费内容': 'Free content',
