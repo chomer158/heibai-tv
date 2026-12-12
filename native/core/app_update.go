@@ -43,7 +43,21 @@ type nativeUpdate struct {
 	Version     string `json:"version,omitempty"`
 	URL         string `json:"url,omitempty"`
 	DownloadURL string `json:"downloadUrl,omitempty"`
-	Sig         string `json:"sig,omitempty"`
+	// ServerURL：我们自己服务器上的同一个包（/ds/dl/…），优先用它下，GitHub 只作兜底。
+	ServerURL string `json:"serverUrl,omitempty"`
+	Sig       string `json:"sig,omitempty"`
+}
+
+// 2026-12-12：更新包改从自己的服务器下（f./ds/dl 有 Range 流式），
+// 不再让手机去赌那些会断流的 GitHub 镜像；GitHub 那条仍保留，做兜底。
+const updateServerBase = "https://f.huajijiang.app/ds/dl/"
+
+func nativeServerDownloadURL(version, goos, goarch string, portable bool) string {
+	asset := nativeReleaseAssetName(version, goos, goarch, portable)
+	if asset == "" {
+		return ""
+	}
+	return updateServerBase + strings.ReplaceAll(asset, "+", "%2B")
 }
 
 // verifyUpdateManifest 用模块更新同一把 ed25519 公钥验证清单签名。
@@ -205,11 +219,18 @@ func (engine *nativeEngine) checkUpdate(ctx context.Context, version string) (na
 		runtime.GOARCH,
 		isPortableWindows(),
 	)
+	serverURL := nativeServerDownloadURL(
+		latest.Version,
+		runtime.GOOS,
+		runtime.GOARCH,
+		isPortableWindows(),
+	)
 	return nativeUpdate{
 		Available:   true,
 		Version:     latest.Version,
 		URL:         latest.URL,
 		DownloadURL: downloadURL,
+		ServerURL:   serverURL,
 	}, nil
 }
 

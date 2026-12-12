@@ -3,11 +3,101 @@
  * 播放地址带时效签名，每次播放都重新请求指定分集，不缓存媒体地址。
  * 站点协议与 HentaiPark 的 drama91 插件一致（/api/list/fragment + /api/videos/<id>/episodes/<ep>/playback）。
  */
-const siteBaseUrl = "https://91crdjai.com";
+var siteBaseUrl = "https://91crdjai.com";
 const PROXY_PAGE = "https://f.huajijiang.app/ds/page?u=";
 const PROXY_RELAY = "https://f.huajijiang.app/ds/relay?u=";
 const userAgent = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 const channel = "91短剧";
+
+// 2026-12-12：站方有地址发布页（91aicrdj.github.io/publish.js），里面写着永久地址
+// 和一组「随机子域名镜像」（thu.kqxejzhv.cc 这种）。主域名换掉时，这里能自己找回来。
+const PUBLISH_PAGES = [
+  "https://91aicrdj.github.io/publish.js",
+  "https://91crdjai.pages.dev/publish.js",
+];
+const FOREVER_BASES = ["https://91crdjai.com", "https://aicrdj11.com"];
+const MIRROR_BASES = ["kqxejzhv.cc", "sqopbobby.cc", "euwcxxfd.cc"];
+const MIRROR_SUBS = ["thu", "pku", "fdu", "sjtu", "zju", "nju", "xmu"];
+
+var siteResolved = false;
+
+function siteCandidate(url) {
+  return url.replace(/\/+$/, "");
+}
+
+function siteWorks(base) {
+  try {
+    const probe = host.fetch({
+      method: "GET",
+      url: base + "/duanju/",
+      headers: { "User-Agent": userAgent },
+      limit: 2 << 20,
+      timeoutMs: 3500,
+      followRedirects: true,
+      anyStatus: true,
+    });
+    if (!probe || probe.status < 200 || probe.status >= 300 || !probe.body) return false;
+    return pageLooksOk(String(probe.body));
+  } catch (error) {
+    return false;
+  }
+}
+
+function publishCandidates() {
+  const list = [];
+  for (let index = 0; index < PUBLISH_PAGES.length; index++) {
+    let text = "";
+    try {
+      const reply = host.fetch({
+        method: "GET",
+        url: PUBLISH_PAGES[index],
+        headers: { "User-Agent": userAgent },
+        limit: 1 << 20,
+        timeoutMs: 4500,
+        followRedirects: true,
+        anyStatus: true,
+      });
+      text = reply && reply.body ? String(reply.body) : "";
+    } catch (error) {
+      text = "";
+    }
+    if (!text) continue;
+    const urls = text.match(/https?:\/\/[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\/?/g) || [];
+    for (let i = 0; i < urls.length; i++) {
+      const u = siteCandidate(urls[i]);
+      if (/91crdjai\.com|aicrdj11\.com|aicrdj\.co|pages\.dev|github\.io/.test(u)) list.push(u);
+    }
+    const bases = text.match(/'[a-z0-9\-]{4,}\.(?:cc|com|net)'/g) || [];
+    for (let i = 0; i < bases.length; i++) {
+      const base = bases[i].replace(/'/g, "");
+      list.push("https://" + MIRROR_SUBS[0] + "." + base);
+    }
+  }
+  return list;
+}
+
+function resolveSiteBase() {
+  if (siteResolved) return siteBaseUrl;
+  siteResolved = true;
+  const candidates = [];
+  function push(url) {
+    const u = siteCandidate(url);
+    if (u && candidates.indexOf(u) < 0) candidates.push(u);
+  }
+  push(siteBaseUrl);
+  for (let i = 0; i < FOREVER_BASES.length; i++) push(FOREVER_BASES[i]);
+  const discovered = publishCandidates();
+  for (let i = 0; i < discovered.length; i++) push(discovered[i]);
+  for (let i = 0; i < MIRROR_BASES.length; i++) push("https://" + MIRROR_SUBS[0] + "." + MIRROR_BASES[i]);
+  for (let i = 0; i < candidates.length; i++) {
+    if (siteWorks(candidates[i])) {
+      siteBaseUrl = candidates[i];
+      return siteBaseUrl;
+    }
+  }
+  return siteBaseUrl;
+}
+
 
 const CATEGORIES = [
   { id: "duanju", name: "成人短剧", route: "duanju" },
@@ -108,19 +198,39 @@ function absolute(base, raw) {
   }
 }
 
+function pageLooksOk(body) {
+  return body.indexOf('class="card"') >= 0 || body.indexOf('detail-title') >= 0;
+}
+
 function fetchPage(address) {
+  let body = "";
+  resolveSiteBase();
+  const originMatch = address.match(/^https?:\/\/[^\/]+/);
+  if (originMatch && originMatch[0] !== siteBaseUrl) {
+    address = siteBaseUrl + address.slice(originMatch[0].length);
+  }
+  const pageUrl = address;
+  // 2026-12-12：改成「先中转」。手机直连 91 经常要等到超时才回落，列表/详情会卡好几秒；
+  // 服务器到站方是通的，先走中转反而更快更稳。中转失败再退回直连。
   try {
-    const response = host.fetchText({ url: address, referer: siteBaseUrl + "/", userAgent: userAgent });
-    return { document: htmlTree(response.body), pageUrl: response.url || address };
-  } catch (error) {
-    // 手机直连不通时走服务器中转（服务端只放行已登记站源域名）。
-    const response = host.fetchText({
+    const proxied = host.fetchText({
       url: PROXY_PAGE + encodeURIComponent(address),
       referer: "https://f.huajijiang.app/",
       userAgent: userAgent,
     });
-    return { document: htmlTree(response.body), pageUrl: address };
+    body = proxied && proxied.body ? String(proxied.body) : "";
+  } catch (error) {
+    body = "";
   }
+  if (!pageLooksOk(body)) {
+    try {
+      const direct = host.fetchText({ url: address, referer: siteBaseUrl + "/", userAgent: userAgent });
+      body = direct && direct.body ? String(direct.body) : "";
+    } catch (error) {
+      body = "";
+    }
+  }
+  return { document: htmlTree(body), pageUrl: pageUrl };
 }
 
 function apiReply(text) {
@@ -144,39 +254,50 @@ function apiReply(text) {
 }
 
 function publicCall(method, path, body) {
+  resolveSiteBase();
   const headers = {
     "User-Agent": userAgent,
     Accept: "application/json, text/plain, */*",
     Referer: siteBaseUrl + "/",
   };
-  const request = {
-    method: method,
-    url: siteBaseUrl + path,
-    headers: headers,
-    limit: 8 << 20,
-    timeoutMs: 15000,
-    followRedirects: true,
-    anyStatus: true,
-  };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     headers["Origin"] = siteBaseUrl;
-    request.body = JSON.stringify(body);
   }
-  let response;
+  // 2026-12-12：先走服务器中转（手机直连 91 多半要等超时才回落，接口一慢就是好几秒）；
+  // 中转失败再用直连补一次，超时也压到 4 秒，不让用户干等。
+  let response = null;
   try {
-    response = host.fetch(request);
-  } catch (error) {
-    // 直连失败：交给服务器中转（只放行已登记站源域名）。
     response = host.fetch({
       method: method,
       url: PROXY_RELAY + encodeURIComponent(siteBaseUrl + path),
       headers: { "User-Agent": userAgent, Accept: "application/json, text/plain, */*", "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       limit: 8 << 20,
-      timeoutMs: 25000,
+      timeoutMs: 12000,
       anyStatus: true,
     });
+  } catch (error) {
+    response = null;
+  }
+  if (!response || response.status < 200 || response.status >= 300) {
+    try {
+      response = host.fetch({
+        method: method,
+        url: siteBaseUrl + path,
+        headers: headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        limit: 8 << 20,
+        timeoutMs: 4000,
+        followRedirects: true,
+        anyStatus: true,
+      });
+    } catch (error) {
+      response = null;
+    }
+  }
+  if (!response) {
+    throw new Error("91短剧接口连接失败");
   }
   if (response.status < 200 || response.status >= 300) {
     throw new Error("91短剧接口请求失败：HTTP " + response.status);

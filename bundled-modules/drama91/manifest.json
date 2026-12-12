@@ -1,19 +1,31 @@
 {
   "id": "drama91",
   "name": "91短剧",
-  "version": "1.0.2",
-  "description": "AI短剧 · 漫剧 · 真人剧 · 成人视频",
+  "version": "1.0.4",
+  "description": "自动生成 · 站源 · 91crdjai.com",
   "runtime": "js",
   "api": 1,
   "adult": true,
   "hosts": [
     "91crdjai.com",
     "www.91crdjai.com",
+    "aicrdj11.com",
+    "aicrdj.co",
     "*.hfdqcn.cn",
     "*.tjyyjk.cn",
+    "*.kqxejzhv.cc",
+    "*.sqopbobby.cc",
+    "*.euwcxxfd.cc",
+    "91aicrdj.github.io",
+    "91crdjai.pages.dev",
     "f.huajijiang.app"
   ],
-  "capabilities": ["search"],
-  "aliases": ["91crdjai.com", "91duanju"],
+  "capabilities": [
+    "search"
+  ],
+  "group": "drama91",
+  "groupName": "91短剧",
+  "entryName": "91短剧",
+  "category": "短剧",
   "baseUrl": "https://91crdjai.com"
 }

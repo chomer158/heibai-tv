@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 import '../app_language.dart';
 import '../app_update.dart';
@@ -16,6 +17,53 @@ var _backgroundStarted = false;
 var _checked = false;
 const _manualCooldown = Duration(seconds: 30);
 DateTime? _lastManualCheck;
+
+/// 2026-12-12：更新包优先从我们自己的服务器下（稳定、有 Range），
+/// 失败再退回 GitHub（走镜像测速），两个都失败才算失败。
+Future<File> _downloadUpdate(
+  AppRepository repository,
+  AppUpdate update, {
+  void Function(double progress)? onProgress,
+  void Function(int received, int total)? onBytes,
+}) async {
+  final candidates = <String>[];
+  void add(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isNotEmpty && !candidates.contains(trimmed)) candidates.add(trimmed);
+  }
+
+  add(update.serverUrl);
+  if (update.downloadUrl.isNotEmpty) {
+    try {
+      add(await repository.resolveUpdateDownload(update.downloadUrl));
+    } catch (_) {}
+    add(update.downloadUrl);
+  }
+  Object? lastError;
+  for (final url in candidates) {
+    try {
+      return await UpdateDownloader.download(
+        url,
+        onProgress: onProgress,
+        onBytes: onBytes,
+      );
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? StateError(tr('没拿到下载地址，过一会儿再试'));
+}
+
+/// 后台配的网盘兜底（更新失败时给一个「用网盘下载」）。
+Future<({String url, String text})> _updateFallbackLink() async {
+  try {
+    final config = await DramaSocial.config();
+    final url = (config?['upFallbackUrl'] as String? ?? '').trim();
+    final text = (config?['upFallbackText'] as String? ?? '').trim();
+    if (url.isNotEmpty) return (url: url, text: text);
+  } catch (_) {}
+  return (url: '', text: '');
+}
 AppUpdate? _lastManualUpdate;
 
 enum _UpdateChoice { mute, skip, dismiss, download, mirrorDownload }
@@ -253,6 +301,8 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
   bool _downloading = false;
   double _progress = 0;
   String _error = '';
+  String _fallbackUrl = '';
+  String _fallbackText = '';
   File? _file;
 
   String _speedText = '';
@@ -278,20 +328,10 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
     });
     try {
       final repository = AppScope.of(context).repository;
-      var url = '';
-      if (widget.update.downloadUrl.isNotEmpty) {
-        try {
-          url = await repository.resolveUpdateDownload(
-            widget.update.downloadUrl,
-          );
-        } catch (_) {
-          url = widget.update.downloadUrl;
-        }
-      }
-      if (url.isEmpty) throw StateError(tr('没拿到下载地址，过一会儿再试'));
       final startedAt = DateTime.now();
-      final file = await UpdateDownloader.download(
-        url,
+      final file = await _downloadUpdate(
+        repository,
+        widget.update,
         onProgress: (value) {
           if (mounted) setState(() => _progress = value);
         },
@@ -312,12 +352,25 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
       });
       await _openInstaller(file);
     } catch (error) {
+      final fallback = await _updateFallbackLink();
       if (!mounted) return;
       setState(() {
         _downloading = false;
         _error = tr('下载失败：{0}', ['$error']);
+        _fallbackUrl = fallback.url;
+        _fallbackText = fallback.text;
       });
     }
+  }
+
+  Future<void> _openFallback() async {
+    if (_fallbackUrl.isEmpty) return;
+    try {
+      await url_launcher.launchUrl(
+        Uri.parse(_fallbackUrl),
+        mode: url_launcher.LaunchMode.externalApplication,
+      );
+    } catch (_) {}
   }
 
   Future<void> _openInstaller(File file) async {
@@ -504,6 +557,18 @@ class _ForcedUpdatePageState extends State<_ForcedUpdatePage> {
                           ),
                         ),
                       ),
+                      if (_fallbackUrl.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: _openFallback,
+                          icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                          label: Text(
+                            _fallbackText.isEmpty
+                                ? tr('用网盘下载')
+                                : _fallbackText,
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 26),
                     Text(
@@ -716,15 +781,7 @@ class _UpdateDialog extends StatelessWidget {
 
 Future<void> _installUpdate(BuildContext context, AppUpdate update) async {
   final repository = AppScope.of(context).repository;
-  var url = '';
-  if (update.downloadUrl.isNotEmpty) {
-    try {
-      url = await repository.resolveUpdateDownload(update.downloadUrl);
-    } catch (_) {
-      url = update.downloadUrl;
-    }
-  }
-  if (url.isEmpty) {
+  if (update.serverUrl.isEmpty && update.downloadUrl.isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('没拿到下载地址，过一会儿再试'))),
@@ -770,8 +827,9 @@ Future<void> _installUpdate(BuildContext context, AppUpdate update) async {
   );
 
   try {
-    final file = await UpdateDownloader.download(
-      url,
+    final file = await _downloadUpdate(
+      repository,
+      update,
       onProgress: (value) => progress.value = value,
     );
     closeProgress();
@@ -787,9 +845,23 @@ Future<void> _installUpdate(BuildContext context, AppUpdate update) async {
     }
   } catch (_) {
     closeProgress();
+    final fallback = await _updateFallbackLink();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('下载更新失败，过一会儿再试'))),
+        SnackBar(
+          content: Text(tr('下载更新失败，过一会儿再试')),
+          action: fallback.url.isEmpty
+              ? null
+              : SnackBarAction(
+                  label: fallback.text.isEmpty ? tr('用网盘下载') : fallback.text,
+                  onPressed: () {
+                    url_launcher.launchUrl(
+                      Uri.parse(fallback.url),
+                      mode: url_launcher.LaunchMode.externalApplication,
+                    );
+                  },
+                ),
+        ),
       );
     }
   } finally {

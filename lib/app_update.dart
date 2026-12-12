@@ -7,10 +7,14 @@ class AppUpdate {
     required this.version,
     required this.url,
     this.downloadUrl = '',
+    this.serverUrl = '',
   });
   final String version;
   final String url;
   final String downloadUrl;
+
+  /// 自己服务器上的同一个包（优先用它下载，GitHub 作兜底）。
+  final String serverUrl;
 }
 
 int baseBuildNumber(String buildNumber) =>

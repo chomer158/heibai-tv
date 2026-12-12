@@ -688,6 +688,7 @@ class NativeRepository extends AppRepository {
             version: result['version'] as String,
             url: result['url'] as String,
             downloadUrl: result['downloadUrl'] as String? ?? '',
+            serverUrl: result['serverUrl'] as String? ?? '',
           )
         : null;
   }
