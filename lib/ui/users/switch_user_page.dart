@@ -46,14 +46,24 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
     await _applyAccount(result);
   }
 
+  /// 只填 QQ 号也认：注册时自动补成 号码@qq.com（登录一直就是这个规则）。
+  String _accountEmail(String raw) {
+    final value = raw.trim();
+    if (RegExp(r'^\d{5,12}$').hasMatch(value)) return '$value@qq.com';
+    return value;
+  }
+
   Future<void> _accountRegister() async {
-    final account = _acct.text.trim();
-    if (account.isEmpty || _acctPass.text.isEmpty) {
+    final raw = _acct.text.trim();
+    if (raw.isEmpty || _acctPass.text.isEmpty) {
       setState(() => _accountError = tr('账号和密码都要填'));
       return;
     }
+    final account = _accountEmail(raw);
     if (account.indexOf('@') < 0) {
-      setState(() => _accountError = tr('注册要填完整邮箱，比如 123456@qq.com'));
+      setState(
+        () => _accountError = tr('注册要填邮箱，比如 123456@qq.com；填 QQ 号也行'),
+      );
       return;
     }
     final nick = _acctNick.text.trim().isEmpty
@@ -350,6 +360,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
             decoration: InputDecoration(
               labelText: tr('邮箱 / QQ号'),
               hintText: tr('123456@qq.com 或直接填 QQ 号'),
+              helperText: tr('注册时填 QQ 号会自动补成 号码@qq.com'),
               isDense: true,
               border: const OutlineInputBorder(),
             ),

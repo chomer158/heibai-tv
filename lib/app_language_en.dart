@@ -1086,6 +1086,14 @@ const englishTexts = <String, String>{
   '支持 HTTP、HTTPS、SOCKS5': 'Supports HTTP, HTTPS and SOCKS5',
   '退出登录': 'Sign out',
   '登录': 'Sign in',
+  '邮箱 / QQ号': 'Email / QQ number',
+  '123456@qq.com 或直接填 QQ 号': '123456@qq.com, or just your QQ number',
+  '注册时填 QQ 号会自动补成 号码@qq.com':
+      'A QQ number becomes number@qq.com when signing up',
+  '账号和密码都要填': 'Enter both the account and the password',
+  '注册要填邮箱，比如 123456@qq.com；填 QQ 号也行':
+      'Sign-up needs an email like 123456@qq.com; a QQ number works too',
+  '注册新账号': 'Create account',
   '请输入{0}': 'Enter {0}',
   '安全验证': 'Security check',
   '正在完成安全验证': 'Completing the security check',
