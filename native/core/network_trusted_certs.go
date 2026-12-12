@@ -18,8 +18,12 @@ import (
 // 兜底证书清单：AIA 自动补链解决不了时（拉不到、或系统根缺根），
 // 用服务端下发、带签名的中间证书清单补信任池。
 // 清单走签名校验，服务端换了证书只需要更新 JSON，不用重新发版。
+var trustedCertListURLs = []string{
+	"https://api.huajijiang.app/ds/trusted-certs",
+	"https://f.huajijiang.app/ds/trusted-certs",
+}
+
 const (
-	trustedCertListURL   = "https://f.huajijiang.app/ds/trusted-certs"
 	trustedCertCacheName = "trusted-certs.json"
 	trustedCertMaxBytes  = 512 << 10
 )
@@ -96,16 +100,14 @@ func refreshTrustedCerts(dataDir string) {
 		return
 	}
 	client := &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{Proxy: nil}}
-	response, err := client.Get(trustedCertListURL)
-	if err != nil {
-		return
+	var raw []byte
+	for _, url := range trustedCertListURLs {
+		raw = fetchTrustedCertList(client, url)
+		if raw != nil {
+			break
+		}
 	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return
-	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, trustedCertMaxBytes))
-	if err != nil {
+	if raw == nil {
 		return
 	}
 	var file trustedCertFile
@@ -113,4 +115,21 @@ func refreshTrustedCerts(dataDir string) {
 		return
 	}
 	_ = os.WriteFile(filepath.Join(dataDir, trustedCertCacheName), raw, 0600)
+}
+
+// fetchTrustedCertList 拉一个地址的清单，拿不到返回 nil。
+func fetchTrustedCertList(client *http.Client, url string) []byte {
+	response, err := client.Get(url)
+	if err != nil {
+		return nil
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, trustedCertMaxBytes))
+	if err != nil {
+		return nil
+	}
+	return raw
 }

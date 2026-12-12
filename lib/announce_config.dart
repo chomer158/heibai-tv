@@ -1,16 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'api_host.dart';
+
 /// 拉取后台 /ds/config：启动弹窗、开屏广告、公告实时轮询共用。
 class AnnounceConfig {
   AnnounceConfig._();
 
-  static const host = 'https://f.huajijiang.app/ds/config';
-
   static Future<Map<String, dynamic>?> fetch() async {
+    var host = await ApiHost.resolve();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final data = await _fetchOnce(host);
+      if (data != null) return data;
+      if (attempt == 0) host = await ApiHost.next(host);
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _fetchOnce(String host) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
-      final request = await client.getUrl(Uri.parse(host));
+      final request = await client.getUrl(Uri.parse('$host/ds/config'));
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
       final response = await request.close().timeout(

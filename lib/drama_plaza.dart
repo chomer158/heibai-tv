@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'api_host.dart';
 import 'drama_social.dart';
 
 /// 广场里的一条评论。
@@ -115,9 +116,24 @@ class PlazaPost {
 class DramaPlaza {
   const DramaPlaza._();
 
-  static const String baseUrl = DramaSocial.baseUrl;
+  static String get baseUrl => DramaSocial.baseUrl;
 
   static Future<Map<String, dynamic>?> _call(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) async {
+    var host = await ApiHost.resolve();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final result = await _callOnce(host, path, method: method, body: body);
+      if (result != null) return result;
+      if (attempt == 0) host = await ApiHost.next(host);
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _callOnce(
+    String host,
     String path, {
     String method = 'GET',
     Map<String, dynamic>? body,
@@ -126,7 +142,7 @@ class DramaPlaza {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12);
     try {
-      final request = await client.openUrl(method, Uri.parse('$baseUrl$path'));
+      final request = await client.openUrl(method, Uri.parse('$host/ds$path'));
       request.headers.set('x-device-id', device);
       request.headers.set('accept', 'application/json');
       if (body != null) {

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'api_host.dart';
+
 /// 首页轮播广告：后台在 /ds/admin →「首页广告」里配，这里只负责取。
 class HomeAd {
   const HomeAd({
@@ -21,23 +23,32 @@ class HomeAd {
 }
 
 class HomeAds {
-  static const base = 'https://f.huajijiang.app';
   static const userAgent = 'DuanjuApp/1.0 (Android)';
 
   static Future<List<HomeAd>> fetch() async {
+    var host = await ApiHost.resolve();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final ads = await _fetchOnce(host);
+      if (ads != null) return ads;
+      if (attempt == 0) host = await ApiHost.next(host);
+    }
+    return const [];
+  }
+
+  static Future<List<HomeAd>?> _fetchOnce(String host) async {
     final client = HttpClient();
     try {
       final request = await client.getUrl(
         Uri.parse(
-          '$base/ds/ads?slot=home&t=${DateTime.now().millisecondsSinceEpoch}',
+          '$host/ds/ads?slot=home&t=${DateTime.now().millisecondsSinceEpoch}',
         ),
       );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       final response = await request.close();
       final text = await response.transform(utf8.decoder).join();
-      if (response.statusCode != 200) return const [];
+      if (response.statusCode != 200) return null;
       final data = jsonDecode(text);
-      if (data is! Map || data['items'] is! List) return const [];
+      if (data is! Map || data['items'] is! List) return null;
       return [
         for (final row in data['items'] as List)
           if (row is Map)
@@ -50,7 +61,7 @@ class HomeAds {
             ),
       ].where((ad) => ad.usable).toList();
     } catch (_) {
-      return const [];
+      return null;
     } finally {
       client.close(force: true);
     }
@@ -60,7 +71,7 @@ class HomeAds {
     final client = HttpClient();
     try {
       final request = await client.postUrl(
-        Uri.parse('$base/ds/ads/click'),
+        Uri.parse('${await ApiHost.resolve()}/ds/ads/click'),
       );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       request.headers.contentType = ContentType.json;

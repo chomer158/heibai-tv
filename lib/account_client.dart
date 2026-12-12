@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'api_host.dart';
+
 /// 幻想乐园账号的客户端：登录、注册、查我、退出。
 ///
-/// 服务器是 f.huajijiang.app，用的就是幻想乐园网站自己的账号。
+/// 服务器走 [ApiHost] 里选出来的域名（api. / f. / 备用域），
+/// 用的就是幻想乐园网站自己的账号。
 /// 在幻想乐园首页登录过的邮箱/QQ 号，这里直接能用。
 /// Cloudflare 那一层会把 Cookie 头吃掉，所以 App 这边统一用
 /// Authorization: Bearer <token>，token 从登录/注册的返回里拿。
@@ -30,8 +33,9 @@ class AccountResult {
 }
 
 class AccountClient {
-  static const baseUrl = 'https://f.huajijiang.app';
   static const userAgent = 'DuanjuApp/1.0 (Android)';
+
+  Future<String> _base() => ApiHost.resolve();
 
   Future<AccountResult> login(String account, String password) =>
       _post('/api/user/login', {'email': account.trim(), 'pass': password});
@@ -49,8 +53,9 @@ class AccountClient {
   Future<AccountResult> logout(String token) async {
     final client = HttpClient();
     try {
+      final base = await _base();
       final request = await client.postUrl(
-        Uri.parse('$baseUrl/api/user/logout'),
+        Uri.parse('$base/api/user/logout'),
       );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       if (token.isNotEmpty) {
@@ -73,7 +78,10 @@ class AccountClient {
   Future<AccountResult> me(String token) async {
     final client = HttpClient();
     try {
-      final request = await client.getUrl(Uri.parse('$baseUrl/api/user/me'));
+      final base = await _base();
+      final request = await client.getUrl(
+        Uri.parse('$base/api/user/me'),
+      );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       if (token.isNotEmpty) {
         request.headers.set(
@@ -110,7 +118,10 @@ class AccountClient {
   ) async {
     final client = HttpClient();
     try {
-      final request = await client.putUrl(Uri.parse('$baseUrl/api/sync'));
+      final base = await _base();
+      final request = await client.putUrl(
+        Uri.parse('$base/api/sync'),
+      );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.contentType = ContentType.json;
@@ -139,7 +150,10 @@ class AccountClient {
   Future<AccountResult> downloadSync(String token) async {
     final client = HttpClient();
     try {
-      final request = await client.getUrl(Uri.parse('$baseUrl/api/sync'));
+      final base = await _base();
+      final request = await client.getUrl(
+        Uri.parse('$base/api/sync'),
+      );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       final response = await request.close();
@@ -181,7 +195,10 @@ class AccountClient {
   Future<AccountResult> _post(String path, Map<String, String> body) async {
     final client = HttpClient();
     try {
-      final request = await client.postUrl(Uri.parse('$baseUrl$path'));
+      final base = await _base();
+      final request = await client.postUrl(
+        Uri.parse('$base$path'),
+      );
       request.headers.set(HttpHeaders.userAgentHeader, userAgent);
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode(body));

@@ -435,7 +435,7 @@ class _SwitchUserPageState extends State<SwitchUserPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                tr('用幻想乐园网站的账号，登录后在 f.huajijiang.app 上也认。'),
+                tr('用幻想乐园网站的账号，登录后在 App 里也认。'),
                 style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 14),

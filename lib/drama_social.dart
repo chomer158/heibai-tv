@@ -6,12 +6,15 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 短剧点赞 / 评论区（服务端在 35.74.25.186 的 8793，公网经 f.huajijiang.app/ds 反代）。
+import 'api_host.dart';
+
+/// 短剧点赞 / 评论区（服务端在 35.74.25.186 的 8794，公网经 API 域名 /ds 反代）。
 /// 身份用本机随机生成的设备号，换机不共享；登录体系接上以后改成账号。
 class DramaSocial {
   const DramaSocial._();
 
-  static const String baseUrl = 'https://f.huajijiang.app/ds';
+  /// 当前可用的接口根地址（带 /ds），域名由 [ApiHost] 探活挑选。
+  static String get baseUrl => '${ApiHost.cached}/ds';
   static const String _deviceKey = 'drama_social_device';
   // 写接口签名密钥：构建时用 --dart-define=SOCIAL_SIGN_SECRET=... 注入。
   // 为空就不带签名头，服务端 requireSign 关着时行为不变。
@@ -37,11 +40,26 @@ class DramaSocial {
     String method = 'GET',
     Map<String, dynamic>? body,
   }) async {
+    var host = await ApiHost.resolve();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final result = await _callOnce(host, path, method: method, body: body);
+      if (result != null) return result;
+      if (attempt == 0) host = await ApiHost.next(host);
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _callOnce(
+    String host,
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) async {
     final device = await deviceId();
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12);
     try {
-      final request = await client.openUrl(method, Uri.parse('$baseUrl$path'));
+      final request = await client.openUrl(method, Uri.parse('$host/ds$path'));
       request.headers.set('x-device-id', device);
       request.headers.set('accept', 'application/json');
       if (_signSecret.isNotEmpty) {
