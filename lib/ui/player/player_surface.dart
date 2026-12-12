@@ -1665,6 +1665,43 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
   WebViewController? _web;
 
   /// 把 AGE 的播放页直接嵌在播放器区域里，不跳新页面。
+  /// 这个脚本把播放页里除了 <iframe> 播放器以外的东西全藏掉，只留全屏视频。
+  static const _ageCleanJs = r'''
+(function(){
+  try {
+    var f = document.getElementById('iframeForVideo');
+    if (!f) {
+      var list = document.getElementsByTagName('iframe');
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i].src || '';
+        if (s.indexOf('url=') > 0) { f = list[i]; break; }
+      }
+    }
+    if (!f) return;
+    if (!f.__ageFull) {
+      f.__ageFull = true;
+      f.style.position = 'fixed';
+      f.style.left = '0';
+      f.style.top = '0';
+      f.style.width = '100vw';
+      f.style.height = '100vh';
+      f.style.zIndex = '2147483647';
+      f.style.border = '0';
+      f.style.background = '#000';
+      if (document.documentElement) document.documentElement.style.background = '#000';
+      if (document.body) document.body.style.overflow = 'hidden';
+    }
+    var body = document.body;
+    if (!body) return;
+    for (var j = 0; j < body.children.length; j++) {
+      var el = body.children[j];
+      if (el === f) continue;
+      try { if (el.contains && el.contains(f)) continue; } catch (e) {}
+      if (el.style.display !== 'none') el.style.display = 'none';
+    }
+  } catch (e) {}
+})();
+''';
   static const _ageHookJs = r'''
 (function(){
   if (window.__ageHooked) return;
@@ -1784,7 +1821,8 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     final index = widget.session.index.clamp(0, episodes.length - 1).toInt();
     final url =
         'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
-    final controller = WebViewController()
+    late final WebViewController controller;
+    controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(
@@ -1792,10 +1830,26 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
         '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
       )
       ..setNavigationDelegate(
-        NavigationDelegate(onNavigationRequest: guardNavigation),
+        NavigationDelegate(
+          onNavigationRequest: guardNavigation,
+          onPageStarted: (_) => _injectAgeClean(controller),
+          onPageFinished: (_) => _injectAgeClean(controller),
+        ),
       )
       ..loadRequest(Uri.parse(url));
     setState(() => _web = controller);
+    // 站点自己的元素是陆续渲染出来的，多刷几遍，直到只留播放器。
+    Timer.periodic(const Duration(milliseconds: 900), (t) {
+      if (!mounted || !identical(_web, controller)) {
+        t.cancel();
+        return;
+      }
+      _injectAgeClean(controller);
+    });
+  }
+
+  void _injectAgeClean(WebViewController c) {
+    c.runJavaScript(_ageCleanJs).catchError((_) => '');
   }
 
   @override
