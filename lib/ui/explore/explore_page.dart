@@ -16,7 +16,6 @@ import '../cover_blur.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
 import '../detail/detail_page.dart';
-import '../widgets/age_time_sheet.dart';
 import '../widgets/agedm_week_card.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
@@ -52,7 +51,6 @@ class ExplorePageState extends State<ExplorePage> {
   final _tabsKey = GlobalKey();
 
   /// 分类栏里的「年份 · 季度」入口：不是真实分类，点了先弹时间面板。
-  static const _ageTimeTabId = 'agef::time';
   static const _ageFilterTabId = 'agef::filter';
   final _refreshKey = GlobalKey<PullRefreshState>();
   final _pages = <String, _CategoryPageState>{};
@@ -107,10 +105,6 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   void _selectTab(String id) {
-    if (id == _ageTimeTabId) {
-      unawaited(_pickAgeTime());
-      return;
-    }
     if (id == _ageFilterTabId) {
       unawaited(_pickAgeFilter());
       return;
@@ -133,22 +127,6 @@ class ExplorePageState extends State<ExplorePage> {
   bool _supportsAgeTime(ExploreFeed explore) {
     final id = explore.source?.id ?? '';
     return id == 'agedm' || id == 'agedm2';
-  }
-
-  /// 「年份 · 季度」：先选年、再选季，选完按 AGE 的 /catalog/ 地址段拉那一季。
-  Future<void> _pickAgeTime() async {
-    final explore = _explore;
-    if (explore == null) return;
-    final tabId = explore.tab.id;
-    final current = tabId.startsWith('agef:')
-        ? parseAgeFilterSlug(tabId.substring(5))
-        : const <String, String>{};
-    final picked = await showAgeTimeSheet(context, current: current);
-    if (picked == null || !mounted) return;
-    explore.applyAgeFilter(
-      buildAgeFilterSlug(picked),
-      ageTimeFilterLabel(picked),
-    );
   }
 
   /// AGE 官网那种整屏筛选：选完按 agef 地址拉那一版。
@@ -281,7 +259,6 @@ class ExplorePageState extends State<ExplorePage> {
                   for (final tab in mainTabs)
                     ChoiceOption(tab.id, _tabLabel(tab)),
                   if (_supportsAgeTime(explore)) ...[
-                    ChoiceOption(_ageTimeTabId, tr('年份·季度')),
                     ChoiceOption(_ageFilterTabId, tr('筛选')),
                   ],
                 ],

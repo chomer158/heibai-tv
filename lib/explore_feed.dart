@@ -11,22 +11,6 @@ import 'source_catalog.dart';
 
 const recommendTab = CatalogCategory('app:recommend', '推荐');
 
-/// 短剧题材：第二行的小胶囊，点了走站源搜索接口。
-const dramaGenres = [
-  '穿越',
-  '重生',
-  '甜宠',
-  '战神',
-  '系统',
-  '复仇',
-  '都市',
-  '古装',
-  '逆袭',
-  '总裁',
-  '萌宝',
-  '悬疑',
-];
-
 CatalogCategory rankingTab(RankingBoard board) =>
     CatalogCategory('app:rank:${board.id}', board.name);
 
@@ -54,19 +38,14 @@ class ExploreFeed extends ChangeNotifier {
   List<CatalogCategory> get tabs {
     final catalog = _catalog;
     if (catalog == null) return const [];
-    final [all, ...genres] = catalog.categories;
-    // 短剧那套题材（穿越/重生/甜宠…）只属于短剧源；
-    // 动漫源别再混进来，不然点了只会搜出空列表。
-    final showDramaGenres = catalog.source.group.isEmpty;
+    final [all, ...sourceCategories] = catalog.categories;
     final ageFilter = _ageFilter;
     return [
       if (catalog.recommends) recommendTab,
       all,
       for (final board in catalog.boards) rankingTab(board),
       if (ageFilter != null && !ageFilter.id.isEmpty) ageFilter,
-      ...genres,
-      if (showDramaGenres)
-        for (final name in dramaGenres) CatalogCategory('q:$name', name),
+      ...sourceCategories,
     ];
   }
 
