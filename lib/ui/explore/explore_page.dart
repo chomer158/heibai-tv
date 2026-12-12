@@ -572,6 +572,11 @@ class ExplorePageState extends State<ExplorePage> {
             child: hero,
           );
     final picks = _dailyPicks(feed.items);
+    // 分类页/筛选结果页只放结果本身：每日推荐、每周放送这些「首页推荐位」
+    // 只在站源的首页（全部 / 推荐）露出，跟 GitHub 上那些浏览页的做法一致——
+    // 筛选结果页 = 筛选条 + 结果网格，不塞别的模块。
+    final primaryTab =
+        tab.id == CatalogCategory.all.id || tab.id == recommendTab.id;
     // 吃瓜源用一条一条的列表排版，别的源保持网格。
     final gossip = isFeedSource(explore.source?.id);
     return LayoutBuilder(
@@ -600,7 +605,7 @@ class ExplorePageState extends State<ExplorePage> {
                       ),
                     ),
             ),
-            if (picks.isNotEmpty && !gossip)
+            if (picks.isNotEmpty && !gossip && primaryTab)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -616,7 +621,7 @@ class ExplorePageState extends State<ExplorePage> {
                   ),
                 ),
               ),
-            if (explore.source?.group == 'anime')
+            if (explore.source?.group == 'anime' && primaryTab)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(

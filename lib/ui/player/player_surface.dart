@@ -315,7 +315,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       final html = await response.transform(utf8.decoder).join();
       var base = Uri.parse(url);
       for (final redirect in response.redirects) {
-        base = base.resolveUri(Uri.parse(redirect.location));
+        base = base.resolveUri(redirect.location);
       }
       return (html: html, baseUrl: '${base.origin}/');
     } catch (_) {
