@@ -1340,7 +1340,7 @@ class PlaybackSession extends ChangeNotifier {
           final code = error is AppFailure ? error.code : '';
           var hopMissed = false;
           if (_current(ticket) &&
-              _openAttempts < (_isAgeSource(detail.drama.source) ? 1 : 2)) {
+              _openAttempts < (_isAgeSource(detail.drama.source) ? 0 : 2)) {
             _openAttempts++;
             DiaryService.add(
               '[Play] 打开失败，第 $_openAttempts 次自动重试：${_diagnostic(error)}',
