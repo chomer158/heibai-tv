@@ -368,7 +368,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     super.initState();
     _session.setWebResolver(_resolveFromWeb);
     _session.addListener(_bind);
-    _session.addListener(_maybeAutoAgeWeb);
     _bind();
   }
 
@@ -413,7 +412,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _autoWebEntry?.remove();
     _autoWebEntry = null;
     _session.removeListener(_bind);
-    _session.removeListener(_maybeAutoAgeWeb);
     _hideTimer?.cancel();
     _pointerTimer?.cancel();
     _closeTimer?.cancel();
@@ -1665,7 +1663,6 @@ class PlaybackFailure extends StatefulWidget {
 
 class _PlaybackFailureState extends State<PlaybackFailure> {
   WebViewController? _web;
-  bool _autoAgeWebOpened = false;
 
   /// 把 AGE 的播放页直接嵌在播放器区域里，不跳新页面。
   static const _ageHookJs = r'''
@@ -1766,13 +1763,14 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
 
   /// AGE 的地址是网页里现解的，手机上抓不出来时直接进内置网页播放器，
   /// 少点一次按钮；一个会话只自动开一次，关了就不再弹。
-  void _maybeAutoAgeWeb() {
-    if (_autoAgeWebOpened || !mounted) return;
-    final session = _session;
-    if (session.error == null) return;
-    if (!_isAgeDrama(session.detail.drama.source)) return;
+  @override
+  void initState() {
+    super.initState();
     if (!(Platform.isAndroid || Platform.isIOS)) return;
-    _autoAgeWebOpened = true;
+    final session = widget.session;
+    if (!_isAgeDrama(session.detail.drama.source)) return;
+    if (session.ageWebAutoOpened) return;
+    session.ageWebAutoOpened = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _web != null) return;
       _openAgeInline();

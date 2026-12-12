@@ -1807,6 +1807,9 @@ class PlaybackSession extends ChangeNotifier {
   Future<String?> Function(PlaybackSession session)? _webResolver;
   bool _webTried = false;
 
+  /// AGE 取不到地址时，是否已经自动开过一次内置网页播放器（一个会话一次）。
+  bool ageWebAutoOpened = false;
+
   /// 注册「自动从网页取地址」的回调；外层播放页把隐藏的 WebView 接进来。
   void setWebResolver(Future<String?> Function(PlaybackSession session)? fn) {
     _webResolver = fn;
