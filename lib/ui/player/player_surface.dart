@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../app_language.dart';
+import '../../diary_service.dart';
 import '../../media_controls.dart';
 import '../../playback_preferences.dart';
 import '../../playback_session.dart';
@@ -47,6 +48,20 @@ const _ageIframeProbeJs = r'''
       window.AgeSrc.postMessage(f.src);
     }
   } catch (e) {}
+})();
+''';
+
+
+const _ageUrlProbeJs = r'''
+(function(){
+  try {
+    var u = '';
+    try { u = (window.PlayConfig && window.PlayConfig.Url) || window.Vurl || ''; } catch (e) {}
+    if (typeof u === 'string' && u.indexOf('.m3u8') >= 0) return u;
+    var v = document.querySelector('video');
+    if (v && v.src && v.src.indexOf('.m3u8') >= 0) return v.src;
+  } catch (e) {}
+  return '';
 })();
 ''';
 
@@ -216,6 +231,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return;
       if (uri.host.endsWith('agedm.io')) return;
       jumped = true;
+      DiaryService.add('[AGE] 读到播放器 iframe：${uri.host}');
       // 云解析页只认 agedm 的 Referer。先照最接近浏览器的路子直接开（会跟着 302
       // 走到真正的播放器域名上）。
       await ctl.loadRequest(uri, headers: const {'Referer': 'https://www.agedm.io/'});
@@ -225,6 +241,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         if (done.isCompleted) return;
         final page = await _fetchAgePlayerPage(uri.toString());
         if (page == null || done.isCompleted) return;
+        DiaryService.add(
+          '[AGE] 云解析页 ${page.html.length} 字节 base=${page.baseUrl}',
+        );
         if (!page.html.contains('khd_play')) return;
         await ctl.loadHtmlString(page.html, baseUrl: page.baseUrl);
       });
@@ -277,15 +296,24 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     );
     _autoWebEntry = entry;
     overlay.insert(entry);
-    final loop = Timer.periodic(const Duration(milliseconds: 700), (t) {
+    final loop = Timer.periodic(const Duration(milliseconds: 700), (t) async {
       if (done.isCompleted) {
         t.cancel();
         return;
       }
       _injectAgeHookAuto(ctl);
+      // 不靠网络钩子也行：云解析页会把解密后的地址写回 Vurl / PlayConfig。
+      final direct = await _readAgeUrl(ctl);
+      if (direct != null && !done.isCompleted) {
+        DiaryService.add('[AGE] 页面变量里读到地址');
+        done.complete(direct);
+      }
     });
-    Future<void>.delayed(const Duration(seconds: 30), () {
-      if (!done.isCompleted) done.complete(null);
+    Future<void>.delayed(const Duration(seconds: 45), () {
+      if (!done.isCompleted) {
+        DiaryService.add('[AGE] 取址超时');
+        done.complete(null);
+      }
     });
     return done.future.whenComplete(() {
       loop.cancel();
@@ -295,6 +323,16 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       _autoWebCtl = null;
       _autoWebDone = null;
     });
+  }
+
+  /// 直接问页面要地址：云解析页解密完会把 m3u8 写回 Vurl / PlayConfig.Url。
+  Future<String?> _readAgeUrl(WebViewController c) async {
+    try {
+      final raw = await c.runJavaScriptReturningResult(_ageUrlProbeJs);
+      final text = raw.toString().replaceAll('"', '').trim();
+      if (text.startsWith('http') && text.contains('.m3u8')) return text;
+    } catch (_) {}
+    return null;
   }
 
   /// 取 AGE 云解析页的 HTML（带回重定向之后的真实域名）。这个页面只认
