@@ -80,12 +80,13 @@ void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
       ),
     );
 
-/// 给纯观众用的设置项：跟看剧没关系的（弹幕、键位、老板键、云备份、代理、用户管理、诊断）不再露出来。
+/// 给纯观众用的设置项：跟看剧没关系的（弹幕、键位、老板键、云备份、用户管理）不再露出来。
 const List<SettingsGroup> visibleSettingsGroups = [
   SettingsGroup.appearance,
   SettingsGroup.playback,
   SettingsGroup.download,
   SettingsGroup.proxy,
+  SettingsGroup.diagnostics,
   SettingsGroup.health,
   SettingsGroup.storage,
   SettingsGroup.about,
