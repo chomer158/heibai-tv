@@ -61,6 +61,9 @@ Future<T?> showChoicePanel<T>({
   required ChoiceGrid grid,
   ChoiceAction? action,
   List<ChoiceSection<T>>? sections,
+  bool searchable = false,
+  ChoiceOption<T>? pinned,
+  String? pinnedLabel,
 }) {
   final form = AppScope.formFactorOf(context);
   final twoLine = options.any((option) => option.translate != null);
@@ -78,6 +81,9 @@ Future<T?> showChoicePanel<T>({
     columns: twoLine ? math.max(2, columns - 1) : columns,
     action: action,
     sections: sections,
+    searchable: searchable,
+    pinned: pinned,
+    pinnedLabel: pinnedLabel,
   );
   switch (form) {
     case FormFactor.phone:
@@ -148,7 +154,7 @@ Future<T?> showAnchoredPanel<T>({
   );
 }
 
-class _ChoicePanel<T> extends StatelessWidget {
+class _ChoicePanel<T> extends StatefulWidget {
   const _ChoicePanel({
     required this.form,
     required this.title,
@@ -158,6 +164,9 @@ class _ChoicePanel<T> extends StatelessWidget {
     required this.columns,
     required this.action,
     this.sections,
+    this.searchable = false,
+    this.pinned,
+    this.pinnedLabel,
   });
   final FormFactor form;
   final String title;
@@ -167,13 +176,50 @@ class _ChoicePanel<T> extends StatelessWidget {
   final int columns;
   final ChoiceAction? action;
   final List<ChoiceSection<T>>? sections;
+  final bool searchable;
+  final ChoiceOption<T>? pinned;
+  final String? pinnedLabel;
 
-  Widget _sectionedGrid(BuildContext context, List<ChoiceSection<T>> sections) {
+  @override
+  State<_ChoicePanel<T>> createState() => _ChoicePanelState<T>();
+}
+
+class _ChoicePanelState<T> extends State<_ChoicePanel<T>> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<ChoiceSection<T>> _visibleSections() {
+    final all = widget.sections ?? [ChoiceSection<T>('', widget.options)];
+    final query = _query.trim().toLowerCase();
+    final out = <ChoiceSection<T>>[];
+    for (final section in all) {
+      final options = query.isEmpty
+          ? section.options
+          : [
+              for (final option in section.options)
+                if (option.label.toLowerCase().contains(query)) option,
+            ];
+      if (options.isEmpty) continue;
+      out.add(ChoiceSection<T>(section.label, options));
+    }
+    return out;
+  }
+
+  Widget _sectionedGrid(
+    BuildContext context,
+    List<ChoiceSection<T>> sections,
+  ) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final television = form == FormFactor.television;
+    final television = widget.form == FormFactor.television;
     final spacing = television ? 12.0 : 8.0;
-    final extent = switch ((form, twoLine)) {
+    final extent = switch ((widget.form, widget.twoLine)) {
       (FormFactor.phone, false) => 44.0,
       (FormFactor.phone, true) => 58.0,
       (FormFactor.pad || FormFactor.window, false) => 36.0,
@@ -187,14 +233,31 @@ class _ChoicePanel<T> extends StatelessWidget {
         for (final section in sections) ...[
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-              child: Text(
-                section.label,
-                style: text.labelMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                ),
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+              child: Row(
+                children: [
+                  Text(
+                    section.label,
+                    style: text.titleSmall?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr('{0} 个', [section.options.length]),
+                    style: text.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Divider(
+                      height: 1,
+                      color: colors.outlineVariant.withValues(alpha: .5),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -203,15 +266,15 @@ class _ChoicePanel<T> extends StatelessWidget {
             sliver: SliverGrid.builder(
               itemCount: section.options.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
+                crossAxisCount: widget.columns,
                 mainAxisSpacing: spacing,
                 crossAxisSpacing: spacing,
                 mainAxisExtent: extent,
               ),
               itemBuilder: (context, index) => _ChoiceCell<T>(
                 option: section.options[index],
-                selected: section.options[index].value == selected,
-                form: form,
+                selected: section.options[index].value == widget.selected,
+                form: widget.form,
               ),
             ),
           ),
@@ -224,8 +287,16 @@ class _ChoicePanel<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final television = form == FormFactor.television;
+    final television = widget.form == FormFactor.television;
     final spacing = television ? 12.0 : 8.0;
+    final filtered = _visibleSections();
+    final sections = [
+      if (widget.pinned != null && _query.trim().isEmpty)
+        ChoiceSection<T>(widget.pinnedLabel ?? tr('正在使用'), [
+          widget.pinned!,
+        ]),
+      ...filtered,
+    ];
     final header = Row(
       children: [
         Expanded(
@@ -233,24 +304,25 @@ class _ChoicePanel<T> extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                widget.title,
                 style: (television ? text.headlineSmall : text.titleLarge)
                     ?.copyWith(
                       fontWeight: FontWeight.w700,
-                      fontSize: television || form == FormFactor.phone
+                      fontSize:
+                          television || widget.form == FormFactor.phone
                           ? null
                           : 17,
                     ),
               ),
               Text(
-                tr('{0} 个', [options.length]),
+                tr('{0} 个', [widget.options.length]),
                 style: (television ? text.bodyMedium : text.bodySmall)
                     ?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
         ),
-        if (form == FormFactor.phone)
+        if (widget.form == FormFactor.phone)
           IconButton(
             tooltip: tr('关闭'),
             onPressed: () => Navigator.pop(context),
@@ -259,7 +331,7 @@ class _ChoicePanel<T> extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: switch (form) {
+      padding: switch (widget.form) {
         FormFactor.phone => const EdgeInsets.fromLTRB(16, 0, 4, 20),
         FormFactor.pad ||
         FormFactor.window => const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -270,40 +342,81 @@ class _ChoicePanel<T> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           header,
+          if (widget.searchable) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextField(
+                controller: _search,
+                onChanged: (value) => setState(() => _query = value),
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  hintText: tr('搜索站源'),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
           SizedBox(height: television ? 20 : 12),
           Flexible(
             child: Padding(
               padding: EdgeInsets.only(
-                right: form == FormFactor.phone ? 12 : 0,
+                right: widget.form == FormFactor.phone ? 12 : 0,
               ),
-              child: sections != null
-                  ? _sectionedGrid(context, sections!)
+              child: widget.sections != null
+                  ? sections.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              tr('没有找到'),
+                              style: text.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : _sectionedGrid(context, sections)
                   : GridView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.all(television ? 12 : 6),
-                itemCount: options.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: spacing,
-                  crossAxisSpacing: spacing,
-                  mainAxisExtent: switch ((form, twoLine)) {
-                    (FormFactor.phone, false) => 44,
-                    (FormFactor.phone, true) => 58,
-                    (FormFactor.pad || FormFactor.window, false) => 36,
-                    (FormFactor.pad || FormFactor.window, true) => 50,
-                    (FormFactor.television, false) => 48,
-                    (FormFactor.television, true) => 64,
-                  },
-                ),
-                itemBuilder: (context, index) => _ChoiceCell<T>(
-                  option: options[index],
-                  selected: options[index].value == selected,
-                  form: form,
-                ),
-              ),
+                      shrinkWrap: true,
+                      padding: EdgeInsets.all(television ? 12 : 6),
+                      itemCount: widget.options.length,
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: widget.columns,
+                            mainAxisSpacing: spacing,
+                            crossAxisSpacing: spacing,
+                            mainAxisExtent: switch ((
+                              widget.form,
+                              widget.twoLine,
+                            )) {
+                              (FormFactor.phone, false) => 44,
+                              (FormFactor.phone, true) => 58,
+                              (
+                                FormFactor.pad || FormFactor.window,
+                                false,
+                              ) => 36,
+                              (
+                                FormFactor.pad || FormFactor.window,
+                                true,
+                              ) => 50,
+                              (FormFactor.television, false) => 48,
+                              (FormFactor.television, true) => 64,
+                            },
+                          ),
+                      itemBuilder: (context, index) => _ChoiceCell<T>(
+                        option: widget.options[index],
+                        selected:
+                            widget.options[index].value == widget.selected,
+                        form: widget.form,
+                      ),
+                    ),
             ),
           ),
-          if (action case final action?)
+          if (widget.action case final action?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: FocusRing(

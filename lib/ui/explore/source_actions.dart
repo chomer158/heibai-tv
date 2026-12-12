@@ -30,7 +30,13 @@ Future<void> pickSource(BuildContext anchor, LocalStore store) async {
       .toList();
   if (sources.isEmpty) return;
   final grouped = <String, List<ChoiceOption<String>>>{};
+  ChoiceOption<String>? pinned;
   for (final source in sources) {
+    // 当前在用的源单独置顶，不在分组里重复出现。
+    if (source.id == current) {
+      pinned = ChoiceOption(source.id, source.name);
+      continue;
+    }
     final category = sourceCategoryOf(source.id);
     (grouped[category] ??= []).add(
       ChoiceOption(source.id, source.name),
@@ -55,6 +61,9 @@ Future<void> pickSource(BuildContext anchor, LocalStore store) async {
     sections: sections,
     selected: store.source,
     grid: ChoiceGrid.sources,
+    searchable: sources.length > 6,
+    pinned: pinned,
+    pinnedLabel: tr('正在使用'),
   );
   if (value == null || value == store.source) return;
   try {
