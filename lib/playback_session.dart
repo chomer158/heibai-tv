@@ -1328,6 +1328,8 @@ class PlaybackSession extends ChangeNotifier {
           }
         } else {
           if (prepared != null) await _release(prepared.session);
+          final code = error is AppFailure ? error.code : '';
+          var hopMissed = false;
           if (_current(ticket) && _openAttempts < 2) {
             _openAttempts++;
             DiaryService.add(
@@ -1380,9 +1382,22 @@ class PlaybackSession extends ChangeNotifier {
             }
           }
           if (_current(ticket)) {
+            // 自动重试也救不回来，就去别的站源找同一部接着播。
+            final canHop = _foreground &&
+                !local &&
+                !store.healthMode &&
+                code != 'local_media' &&
+                code != 'source_login' &&
+                code != 'source_verify' &&
+                _hopTries < 2;
+            if (canHop && await _hopSource('open_failed', position)) {
+              return;
+            }
+            hopMissed = canHop;
+          }
+          if (_current(ticket)) {
             DiaryService.add('[Play] 无法播放：${_diagnostic(error)}');
             _loading = false;
-            final code = error is AppFailure ? error.code : '';
             _localFailure = code == 'local_media';
             _loginRequired = code == 'source_login';
             _verifyRequired = code == 'source_verify';
@@ -1392,7 +1407,9 @@ class PlaybackSession extends ChangeNotifier {
               'source_verify' => tr('站源要做一次验证，去登录页处理完再试。'),
               'source_notfound' => tr('这一集在站源里没有了，换一集或换线路看看。'),
               'source_network' => tr('连不上站源，检查网络或换个线路再试。'),
-              _ => error is AppFailure
+              _ => hopMissed
+                  ? tr('这一集在别的来源里也没找到，可以再试一次或者换一集。')
+                  : error is AppFailure
                   ? error.message
                   : tr('无法播放这一集，请重试或换一集。'),
             };
@@ -1803,10 +1820,22 @@ class PlaybackSession extends ChangeNotifier {
     return play(_index);
   }
 
-  Future<void> retry() =>
-      play(_index, position: currentPosition, playWhenReady: true);
+  /// 手动重试时把「自动换过哪些源」清掉，让它能重新试一遍别的来源。
+  void _resetHopTrail() {
+    _hoppedSources.clear();
+    _hopTries = 0;
+    _autoHopSource = '';
+  }
 
-  Future<void> retryFromStart() => play(_index);
+  Future<void> retry() {
+    _resetHopTrail();
+    return play(_index, position: currentPosition, playWhenReady: true);
+  }
+
+  Future<void> retryFromStart() {
+    _resetHopTrail();
+    return play(_index);
+  }
 
   Future<void> switchOnline() {
     _online = true;

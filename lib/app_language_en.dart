@@ -308,6 +308,8 @@ const englishTexts = <String, String>{
   '正在重新获取播放地址': 'Fetching the playback URL again',
   '站源未返回播放地址，请重试': 'The source returned no playback URL. Please try again',
   '无法播放这一集，请重试或换一集。': 'Can\'t play this episode. Retry or pick another one.',
+  '这一集在别的来源里也没找到，可以再试一次或者换一集。':
+      'This episode wasn\'t found in the other sources either. Retry or pick another one.',
   '当前用户已变更': 'The current user has changed',
   '观看进度尚未保存，请检查存储空间后重试。':
       'Watch progress wasn\'t saved. Check storage space and try again.',
