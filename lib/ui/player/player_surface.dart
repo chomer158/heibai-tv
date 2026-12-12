@@ -395,6 +395,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   void initState() {
     super.initState();
     _session.setWebResolver(_resolveFromWeb);
+    globalWebResolver = _resolveFromWeb;
     DiaryService.add('[AGE] 播放页挂上，已注册取址');
     _session.addListener(_bind);
     _bind();
@@ -438,6 +439,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   void dispose() {
     _danmakuInput.dispose();
     _session.setWebResolver(null);
+    if (globalWebResolver == _resolveFromWeb) globalWebResolver = null;
     _autoWebEntry?.remove();
     _autoWebEntry = null;
     _session.removeListener(_bind);

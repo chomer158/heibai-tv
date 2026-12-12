@@ -78,6 +78,9 @@ String _diagnosticPlaybackTarget(String? address) {
 
 bool _isAgeSource(String source) => source == 'agedm' || source == 'agedm2';
 
+/// 全局兜底：哪个会话都认的「从网页取地址」回调，避免会话被换掉后取址器丢了。
+Future<String?> Function(PlaybackSession session)? globalWebResolver;
+
 class PlaybackSession extends ChangeNotifier {
   PlaybackSession({
     required this.repository,
@@ -1355,9 +1358,10 @@ class PlaybackSession extends ChangeNotifier {
             return;
           }
           var webRan = false;
+          final ageResolver = _webResolver ?? globalWebResolver;
           if (_current(ticket) &&
               !_webTried &&
-              _webResolver != null &&
+              ageResolver != null &&
               _isAgeSource(detail.drama.source)) {
             webRan = true;
             _webTried = true;
@@ -1366,7 +1370,7 @@ class PlaybackSession extends ChangeNotifier {
             _notify();
             String? resolved;
             try {
-              resolved = await _webResolver!(this);
+              resolved = await ageResolver(this);
             } catch (_) {
               resolved = null;
             }
@@ -1386,7 +1390,7 @@ class PlaybackSession extends ChangeNotifier {
           if (_current(ticket)) {
             DiaryService.add(
               '[Play] 取址检查 执行=$webRan tried=$_webTried '
-              'resolver=${_webResolver != null} '
+              'resolver=${ageResolver != null} '
               'age=${_isAgeSource(detail.drama.source)} '
               'source=${detail.drama.source}',
             );
