@@ -1850,10 +1850,30 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     if (!_isAgeDrama(session.detail.drama.source)) return;
     if (session.ageWebAutoOpened) return;
     session.ageWebAutoOpened = true;
+    final cached = _ageStreamCache[_ageCacheKey(session)];
+    if (cached != null) {
+      DiaryService.add('[AGE] 用缓存地址直接播');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.session.playFromWeb(cached);
+      });
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _web != null) return;
       _startAgeProbe();
     });
+  }
+
+  /// 取到的地址按「番号 + 第几集」缓存，同一集重播、切回来都不用再解。
+  static final Map<String, String> _ageStreamCache = {};
+
+  static String _ageCacheKey(PlaybackSession session) {
+    final episodes = session.lineEpisodes;
+    final index = episodes.isEmpty
+        ? 0
+        : session.index.clamp(0, episodes.length - 1).toInt();
+    final episode = episodes.isEmpty ? '0' : '${episodes[index].number}';
+    return '${session.detail.drama.sourceId}/$episode';
   }
 
   WebViewController? _probeCtl;
@@ -1896,6 +1916,9 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
       if (!mounted) return;
       if (value != null && value.isNotEmpty) {
         DiaryService.add('[AGE] 取到地址，改用原生播放');
+        final cache = _ageStreamCache;
+        if (cache.length > 40) cache.remove(cache.keys.first);
+        cache[_ageCacheKey(widget.session)] = value;
         widget.session.playFromWeb(value);
       } else {
         DiaryService.add('[AGE] 没取到地址，开网页播放器');
