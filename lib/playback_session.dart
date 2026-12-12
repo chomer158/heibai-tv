@@ -1354,10 +1354,12 @@ class PlaybackSession extends ChangeNotifier {
             );
             return;
           }
+          var webRan = false;
           if (_current(ticket) &&
               !_webTried &&
               _webResolver != null &&
               _isAgeSource(detail.drama.source)) {
+            webRan = true;
             _webTried = true;
             _loading = true;
             _loadingMessage = tr('姝ｅ湪浠庣綉椤甸噷鍙栨挱鏀惧湴鍧€');
@@ -1380,6 +1382,14 @@ class PlaybackSession extends ChangeNotifier {
               _loading = false;
               _notify();
             }
+          }
+          if (_current(ticket)) {
+            DiaryService.add(
+              '[Play] 取址检查 执行=$webRan tried=$_webTried '
+              'resolver=${_webResolver != null} '
+              'age=${_isAgeSource(detail.drama.source)} '
+              'source=${detail.drama.source}',
+            );
           }
           if (_current(ticket)) {
             // 自动重试也救不回来，就去别的站源找同一部接着播。

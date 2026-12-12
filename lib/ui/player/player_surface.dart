@@ -395,6 +395,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   void initState() {
     super.initState();
     _session.setWebResolver(_resolveFromWeb);
+    DiaryService.add('[AGE] 播放页挂上，已注册取址');
     _session.addListener(_bind);
     _bind();
   }
