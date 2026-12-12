@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,25 @@ import 'player_status.dart';
 import 'player_video.dart';
 import 'swipe_controls.dart';
 import 'web_player_page.dart';
+
+const _ageIframeProbeJs = r'''
+(function(){
+  try {
+    var f = document.getElementById('iframeForVideo');
+    if (!f) {
+      var list = document.getElementsByTagName('iframe');
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i].src || '';
+        if (s.indexOf('url=') > 0 && s.indexOf('agedm.io') < 0) { f = list[i]; break; }
+      }
+    }
+    if (f && f.src && window.AgeSrc && window.AgeSrc.postMessage) {
+      window.AgeSrc.postMessage(f.src);
+    }
+  } catch (e) {}
+})();
+''';
+
 
 const _sharedAgeHookJs = r'''
 (function(){
@@ -155,6 +175,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
 
   void _injectAgeHookAuto(WebViewController c) {
     c.runJavaScript(_sharedAgeHookJs).catchError((_) => '');
+    c.runJavaScript(_ageIframeProbeJs).catchError((_) => '');
   }
 
   Completer<String?>? _autoWebDone;
@@ -176,6 +197,27 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     final url =
         'https://www.agedm.io/play/${drama.sourceId}/${episodes[index].number}/1';
     late final WebViewController ctl;
+    // AGE 的播放页把播放器塞在 yyds.wuzhoupai.com 的跨域 iframe 里，顶层 hook
+    // 看不到里面的 m3u8。所以先读出 iframe 地址，再带着 agedm 的 Referer 单独
+    // 打开它——那一步它自己是顶层页面，hook 才抓得到。
+    var jumped = false;
+    Future<void> openPlayerFrame(String src) async {
+      if (jumped || done.isCompleted) return;
+      final uri = Uri.tryParse(src.trim());
+      if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return;
+      if (uri.host.endsWith('agedm.io')) return;
+      jumped = true;
+      // 云解析页只认 agedm 的 Referer：先在 Dart 里带着它把网页取回来，
+      // 再整页交给 WebView（base URL 设成它自己的源，页面里的脚本照常跑）。
+      final html = await _fetchAgePlayerHtml(uri.toString());
+      if (done.isCompleted) return;
+      if (html != null && html.contains('khd_play')) {
+        await ctl.loadHtmlString(html, baseUrl: '${uri.origin}/');
+        return;
+      }
+      await ctl.loadRequest(uri, headers: const {'Referer': 'https://www.agedm.io/'});
+    }
+
     ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.transparent)
@@ -190,6 +232,10 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
           if (u.isEmpty) return;
           if (!done.isCompleted) done.complete(u);
         },
+      )
+      ..addJavaScriptChannel(
+        'AgeSrc',
+        onMessageReceived: (msg) => openPlayerFrame(msg.message),
       )
       ..setNavigationDelegate(
         NavigationDelegate(
@@ -226,7 +272,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       }
       _injectAgeHookAuto(ctl);
     });
-    Future<void>.delayed(const Duration(seconds: 25), () {
+    Future<void>.delayed(const Duration(seconds: 30), () {
       if (!done.isCompleted) done.complete(null);
     });
     return done.future.whenComplete(() {
@@ -236,6 +282,29 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       _autoWebCtl = null;
       _autoWebDone = null;
     });
+  }
+
+  /// 取 AGE 云解析页的 HTML。这个页面只认 agedm 的 Referer，WebView 直接开
+  /// 会被弹去 about:blank，所以先在 Dart 里带着 Referer 取回来。
+  Future<String?> _fetchAgePlayerHtml(String url) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.refererHeader, 'https://www.agedm.io/');
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      );
+      final response = await request.close();
+      if (response.statusCode != 200) return null;
+      return await response.transform(utf8.decoder).join();
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   @override

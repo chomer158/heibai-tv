@@ -1,7 +1,7 @@
 {
   "id": "agedm2",
   "name": "AGE动漫（新版）",
-  "version": "1.1.6",
+  "version": "1.1.8",
   "description": "AGE动漫在线番剧，分类按站内来",
   "runtime": "js",
   "api": 1,
@@ -15,8 +15,22 @@
     "m3u8.wuzhoupai.com",
     "yyds.wuzhoupai.com",
     "omofun.in",
-    "ffzy.tv"
+    "ffzy.tv",
+    "vip.ffzy-plays.com",
+    "v6.qqqrst.com",
+    "snv6.tscjzy.com",
+    "y2s52n7.com",
+    "m.hkybqufgh.com",
+    "m.sizhengxt.com",
+    "m.9zhoukj.com",
+    "m.jiabaide.cn",
+    "www.hkybqufgh.com",
+    "ppvod011.blbtgg.com",
+    "ppvod01.kqgfbs.com",
+    "360zyzz.com"
   ],
-  "capabilities": ["search"],
+  "capabilities": [
+    "search"
+  ],
   "allowEmptyCatalog": false
 }
