@@ -206,13 +206,31 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   WebViewController? _autoWebCtl;
 
   /// 播放失败时自动开一个看不见的网页，让 AGE 自己的播放页把地址解出来。
-  Future<String?> _resolveFromWeb(PlaybackSession session) {
-    if (_autoWebCtl != null || !mounted) return Future<String?>.value(null);
+  Future<String?> _resolveFromWeb(PlaybackSession session) async {
+    DiaryService.add(
+      '[AGE] 取址入口 已有网页=${_autoWebCtl != null} mounted=$mounted',
+    );
+    try {
+      final value = await _resolveFromWebNow(session);
+      DiaryService.add('[AGE] 取址返回 ${value == null ? '空' : '拿到地址'}');
+      return value;
+    } catch (error) {
+      DiaryService.add('[AGE] 取址异常 $error');
+      return null;
+    }
+  }
+
+  Future<String?> _resolveFromWebNow(PlaybackSession session) {
+    if (_autoWebCtl != null || !mounted) {
+      DiaryService.add('[AGE] 跳过：上一个取址网页还没收掉');
+      return Future<String?>.value(null);
+    }
     final done = Completer<String?>();
     _autoWebDone = done;
     final drama = session.detail.drama;
     final episodes = session.lineEpisodes;
     if (episodes.isEmpty) {
+      DiaryService.add('[AGE] 跳过：这一线路没有剧集');
       done.complete(null);
       return done.future;
     }
@@ -277,25 +295,35 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       )
       ..loadRequest(Uri.parse(url));
     _autoWebCtl = ctl;
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final entry = OverlayEntry(
-      builder: (_) => Positioned(
-        left: 0,
-        top: 0,
-        child: IgnorePointer(
-          child: Opacity(
-            opacity: .01,
-            child: SizedBox(
-              width: 3,
-              height: 3,
-              child: WebViewWidget(controller: ctl),
+    try {
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final entry = OverlayEntry(
+        builder: (_) => Positioned(
+          left: 0,
+          top: 0,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: .01,
+              child: SizedBox(
+                width: 3,
+                height: 3,
+                child: WebViewWidget(controller: ctl),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    _autoWebEntry = entry;
-    overlay.insert(entry);
+      );
+      _autoWebEntry = entry;
+      overlay.insert(entry);
+      DiaryService.add('[AGE] 隐藏网页已挂上');
+    } catch (error) {
+      // 挂不上就把标记清掉，否则以后每次取址都会被这一条卡住。
+      DiaryService.add('[AGE] 隐藏网页挂不上 $error');
+      _autoWebCtl = null;
+      _autoWebDone = null;
+      if (!done.isCompleted) done.complete(null);
+      return done.future;
+    }
     final loop = Timer.periodic(const Duration(milliseconds: 700), (t) async {
       if (done.isCompleted) {
         t.cancel();
