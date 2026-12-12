@@ -12,6 +12,7 @@ import 'danmaku_controller.dart';
 import 'danmaku_models.dart';
 import 'danmaku_style.dart';
 import 'diary_service.dart';
+import 'ui/player/age_probe.dart';
 import 'drama_social.dart';
 import 'follow_state.dart';
 import 'ios_mpv_queue_player.dart';
@@ -1214,6 +1215,10 @@ class PlaybackSession extends ChangeNotifier {
     danmaku.setPlan(null);
     _acceptErrors = false;
     _webTried = recovery != null;
+    // AGE 的取址和「挨个试源」并行跑，谁先成就用谁。
+    if (!local && _isAgeSource(detail.drama.source)) {
+      unawaited(ageProbe(this));
+    }
     _pendingError = false;
     _errorTimer?.cancel();
     _health.reset();
@@ -1276,6 +1281,7 @@ class PlaybackSession extends ChangeNotifier {
               online: _online,
             );
       if (prepared == null) return;
+      ageProbeAbort(this);
       final plan = prepared;
       await _serialize(() async {
         if (!_current(ticket)) {

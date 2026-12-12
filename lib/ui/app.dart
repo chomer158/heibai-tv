@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../account_sync.dart';
 import '../app_build.dart';
+import 'app_navigator.dart';
 import '../app_device.dart';
 import '../app_language.dart';
 import '../background_downloads.dart';
@@ -50,7 +51,7 @@ class DuanjuApp extends StatefulWidget {
 }
 
 class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
-  final _navigator = GlobalKey<NavigatorState>();
+  final _navigator = appNavigatorKey;
   GlobalKey<AppShellState>? _shell;
   int? _shellEpoch;
   Color? _systemColor;

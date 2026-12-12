@@ -27,6 +27,7 @@ import 'danmaku_overlay.dart';
 import 'fade_presence.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
+import 'age_probe.dart';
 import 'player_lock.dart';
 import 'player_status.dart';
 import 'player_video.dart';
@@ -1850,17 +1851,17 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
     if (!_isAgeDrama(session.detail.drama.source)) return;
     if (session.ageWebAutoOpened) return;
     session.ageWebAutoOpened = true;
-    final cached = _ageStreamCache[_ageCacheKey(session)];
-    if (cached != null) {
-      DiaryService.add('[AGE] 用缓存地址直接播');
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.session.playFromWeb(cached);
-      });
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _web != null) return;
-      _startAgeProbe();
+      final url = await ageProbe(session);
+      if (!mounted) return;
+      if (url != null && url.isNotEmpty) {
+        DiaryService.add('[AGE] 取到地址，改用原生播放');
+        session.playFromWeb(url);
+      } else {
+        DiaryService.add('[AGE] 没取到地址，开网页播放器');
+        _openAgeInline();
+      }
     });
   }
 
