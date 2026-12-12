@@ -1904,6 +1904,19 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
         uri,
         headers: const {'Referer': 'https://www.agedm.io/'},
       );
+      // 云解析页只认 agedm 的 Referer；WebView 若把 Referer 吞了，它会直接
+      // 关掉自己。6 秒还没动静就把页面取回来，整页塞进去跑。
+      Timer(const Duration(seconds: 6), () async {
+        if (_probeFinished) return;
+        final page = await _fetchAgePage(uri.toString());
+        if (page == null || _probeFinished || !mounted) return;
+        DiaryService.add('[AGE] 云解析页 ${page.html.length} 字节');
+        if (!page.html.contains('khd_play')) {
+          DiaryService.add('[AGE] 页面里没有播放器脚本');
+          return;
+        }
+        await ctl.loadHtmlString(page.html, baseUrl: page.baseUrl);
+      });
     }
 
     ctl = WebViewController()
@@ -1969,7 +1982,34 @@ class _PlaybackFailureState extends State<PlaybackFailure> {
         if (text.startsWith('http') && text.contains('.m3u8')) finish(text);
       } catch (_) {}
     });
-    _probeBudget = Timer(const Duration(seconds: 20), () => finish(null));
+    _probeBudget = Timer(const Duration(seconds: 35), () => finish(null));
+  }
+
+  /// 取云解析页 HTML（带回重定向后的真实域名），Referer 用 agedm。
+  Future<({String html, String baseUrl})?> _fetchAgePage(String url) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.refererHeader, 'https://www.agedm.io/');
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      );
+      final response = await request.close();
+      if (response.statusCode != 200) return null;
+      final html = await response.transform(utf8.decoder).join();
+      var base = Uri.parse(url);
+      for (final redirect in response.redirects) {
+        base = base.resolveUri(redirect.location);
+      }
+      return (html: html, baseUrl: '${base.origin}/');
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   @override
