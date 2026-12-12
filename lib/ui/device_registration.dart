@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app_language.dart';
@@ -24,17 +26,43 @@ class DeviceRegistrationGate extends StatefulWidget {
   State<DeviceRegistrationGate> createState() => _DeviceRegistrationGateState();
 }
 
-class _DeviceRegistrationGateState extends State<DeviceRegistrationGate> {
+class _DeviceRegistrationGateState extends State<DeviceRegistrationGate>
+    with WidgetsBindingObserver {
+  Timer? _updateTimer;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // 一直开着 App 也要能发现新版本（强制更新开着时，旧版在这里被拦下）。
+    _updateTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      if (!mounted || !_devicesReady) return;
+      unawaited(checkUpdatePeriodically(context, widget.store));
+    });
     if (!_devicesReady) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _open());
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && _devicesReady) {
+      unawaited(checkUpdatePeriodically(context, widget.store));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _open() async {
     if (!mounted) return;
+    // 启动就查一次更新：不依赖下面的「注册站源」弹窗——老设备早注册过，
+    // 那条路以前就不会跑到，导致强制更新对老用户完全失效。
+    unawaited(runStartupChecks(context, widget.store));
     final repository = AppScope.of(context).repository;
     final pending = <SourceSite>[
       for (final site in SourceSite.values.where((site) => site.devices))
@@ -43,8 +71,6 @@ class _DeviceRegistrationGateState extends State<DeviceRegistrationGate> {
     ];
     var ready = pending.isEmpty;
     if (!ready && mounted) {
-      await runStartupChecks(context, widget.store);
-      if (!mounted) return;
       ready =
           await showDialog<bool>(
             context: context,

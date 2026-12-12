@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_language.dart';
 import '../app_update.dart';
 import '../core_bridge.dart';
+import '../diary_service.dart';
 import '../drama_social.dart';
 import '../local_store.dart';
 import '../update_downloader.dart';
@@ -69,9 +70,13 @@ Future<void> _checkAppUpdateAtStartup(
     forced = remote?['forceUpdate'] == true;
     if (!forced && !store.checkUpdates) return;
     final latest = await repository.checkUpdate(current);
-    if (latest == null) return;
+    if (latest == null) {
+      if (forced) DiaryService.add('[Update] 强更开着，但没有比 $current 更新的版本');
+      return;
+    }
     update = latest;
-  } catch (_) {
+  } catch (error) {
+    if (forced) DiaryService.add('[Update] 强更检查失败：$error');
     return;
   }
   if (!context.mounted) return;
