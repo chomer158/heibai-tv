@@ -1216,9 +1216,9 @@ class PlaybackSession extends ChangeNotifier {
     _acceptErrors = false;
     _webTried = recovery != null;
     // AGE 的取址和「挨个试源」并行跑，谁先成就用谁。
-    if (!local && _isAgeSource(detail.drama.source)) {
-      unawaited(ageProbe(this));
-    }
+    _ageProbeFuture = !local && _isAgeSource(detail.drama.source)
+        ? ageProbe(this)
+        : null;
     _pendingError = false;
     _errorTimer?.cancel();
     _health.reset();
@@ -1265,21 +1265,51 @@ class PlaybackSession extends ChangeNotifier {
       if (!_current(ticket)) return;
       final webUrl = _webUrl;
       _webUrl = null;
-      prepared = webUrl != null
-          ? PlaybackPlan(
-              url: webUrl,
-              headers: const {'Referer': 'https://www.agedm.io/'},
-            )
-          : retained != null
-          ? await _loader.fallback(retained!)
-          : warmed != null
-          ? await _loader.use(warmed)
-          : await _loader.load(
-              detail.drama,
-              lineEpisodes[index],
-              quality: _quality,
-              online: _online,
-            );
+      if (webUrl != null) {
+        prepared = PlaybackPlan(
+          url: webUrl,
+          headers: const {'Referer': 'https://www.agedm.io/'},
+        );
+      } else {
+        final loadFuture = retained != null
+            ? _loader.fallback(retained!)
+            : warmed != null
+            ? _loader.use(warmed)
+            : _loader.load(
+                detail.drama,
+                lineEpisodes[index],
+                quality: _quality,
+                online: _online,
+              );
+        final probe = _ageProbeFuture;
+        if (probe == null) {
+          prepared = await loadFuture;
+        } else {
+          // 谁先好就用谁：取址先拿到地址，就不等模块把源一个个试完。
+          final winner = await Future.any<(String, Object?)>([
+            loadFuture.then((plan) => ('load', plan as Object?)),
+            probe.then((url) => ('probe', url as Object?)),
+          ]);
+          if (winner.$1 == 'probe') {
+            final url = winner.$2 as String?;
+            if (url != null && url.isNotEmpty) {
+              DiaryService.add('[AGE] 取址先到，直接用');
+              final pending = loadFuture.then((late) async {
+                if (late != null) await _release(late.session);
+              });
+              unawaited(pending.catchError((_) {}));
+              prepared = PlaybackPlan(
+                url: url,
+                headers: const {'Referer': 'https://www.agedm.io/'},
+              );
+            } else {
+              prepared = await loadFuture;
+            }
+          } else {
+            prepared = winner.$2 as PlaybackPlan?;
+          }
+        }
+      }
       if (prepared == null) return;
       ageProbeAbort(this);
       final plan = prepared;
@@ -1830,6 +1860,7 @@ class PlaybackSession extends ChangeNotifier {
 
   /// AGE 取不到地址时，是否已经自动开过一次内置网页播放器（一个会话一次）。
   bool ageWebAutoOpened = false;
+  Future<String?>? _ageProbeFuture;
 
   /// 注册「自动从网页取地址」的回调；外层播放页把隐藏的 WebView 接进来。
   void setWebResolver(Future<String?> Function(PlaybackSession session)? fn) {
